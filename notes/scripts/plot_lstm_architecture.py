@@ -2,172 +2,229 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 import os
 
-fig, ax = plt.subplots(figsize=(11, 6.5))
+# Taller figure — extra space at bottom for legend
+fig, ax = plt.subplots(figsize=(13, 9))
 fig.patch.set_facecolor('white')
 ax.set_facecolor('white')
-ax.set_xlim(0, 11)
-ax.set_ylim(0, 7)
+ax.set_xlim(0, 13)
+ax.set_ylim(0.3, 7)
 ax.axis('off')
 
 # ── Colours ───────────────────────────────────────────────────────────────────
-gate_fills   = {'f': '#fce7f3', 'i': '#dbeafe', 'c': '#fef3c7', 'o': '#dcfce7'}
-gate_borders = {'f': '#9d174d', 'i': '#1d4ed8', 'c': '#b45309', 'o': '#15803d'}
-cell_fill    = '#f9fafb'
-cell_border  = '#6b7280'
-arrow_col    = '#9ca3af'
-highway_col  = '#374151'
-label_col    = '#111111'
-sub_col      = '#374151'
-dim_col      = '#6b7280'
+GF = {'f': '#fce7f3', 'i': '#dbeafe', 'c': '#fef3c7', 'o': '#dcfce7'}
+GB = {'f': '#9d174d', 'i': '#1d4ed8', 'c': '#b45309', 'o': '#15803d'}
+HWY   = '#374151'
+HARR  = '#9ca3af'
+BLUE  = '#2563eb'
+GREEN = '#15803d'
+LABEL = '#111111'
+SUB   = '#374151'
 
-def box(ax, cx, cy, w, h, fill, border, label, sublabel='', fontsize=9):
-    r = mpatches.FancyBboxPatch(
-        (cx - w/2, cy - h/2), w, h,
+# ── Geometry ──────────────────────────────────────────────────────────────────
+HWY_Y  = 5.4
+GATE_Y = 3.2
+HID_Y  = 1.3
+XT_Y   = 0.45
+
+XF = 2.5
+XI = 4.5
+XC = 6.5
+XO = 9.0
+
+MUL_F_X = XF
+ADD_X   = 7.5
+
+GW, GH = 1.1, 0.7
+NR = 0.24
+
+
+def gate_box(cx, key, label, sub):
+    ax.add_patch(mpatches.FancyBboxPatch(
+        (cx - GW/2, GATE_Y - GH/2), GW, GH,
         boxstyle='round,pad=0.06',
-        facecolor=fill, edgecolor=border, linewidth=1.5, zorder=4
-    )
-    ax.add_patch(r)
-    ax.text(cx, cy + (0.12 if sublabel else 0), label,
-            ha='center', va='center', fontsize=fontsize,
-            fontweight='bold', color=label_col, zorder=5)
-    if sublabel:
-        ax.text(cx, cy - 0.18, sublabel,
-                ha='center', va='center', fontsize=7.5, color=sub_col, zorder=5)
+        facecolor=GF[key], edgecolor=GB[key], linewidth=1.5, zorder=4))
+    ax.text(cx, GATE_Y + 0.12, label, ha='center', va='center',
+            fontsize=9.5, fontweight='bold', color=LABEL, zorder=5)
+    ax.text(cx, GATE_Y - 0.2, sub, ha='center', va='center',
+            fontsize=7.5, color=SUB, zorder=5)
 
-def arr(ax, x1, y1, x2, y2, col=arrow_col, lw=1.4, style='->'):
-    ax.annotate('', xy=(x2, y2), xytext=(x1, y1),
-                arrowprops=dict(arrowstyle=style, color=col, lw=lw))
 
-def circle(ax, cx, cy, r, fill, border, label, fontsize=9):
-    c = plt.Circle((cx, cy), r, facecolor=fill, edgecolor=border,
-                   linewidth=1.3, zorder=4)
-    ax.add_patch(c)
+def node(cx, cy, fill, border, label, fs=11):
+    ax.add_patch(plt.Circle((cx, cy), NR, facecolor=fill,
+                             edgecolor=border, linewidth=1.4, zorder=4))
     ax.text(cx, cy, label, ha='center', va='center',
-            fontsize=fontsize, fontweight='bold', color=label_col, zorder=5)
+            fontsize=fs, fontweight='bold', color=LABEL, zorder=5)
 
-# ── Layout constants ──────────────────────────────────────────────────────────
-highway_y = 5.5      # cell state highway
-hidden_y  = 1.4      # hidden state row
-gate_y    = 3.4      # gate row
-cand_y    = 3.4      # candidate tanh same row
 
-# Gate x positions
-xf = 2.2   # forget gate
-xi = 4.2   # input gate
-xc = 6.2   # candidate tanh
-xo = 8.2   # output gate
+def small_box(cx, cy, w, h, fill, border, label, fs=8.5):
+    ax.add_patch(mpatches.FancyBboxPatch(
+        (cx - w/2, cy - h/2), w, h,
+        boxstyle='round,pad=0.05',
+        facecolor=fill, edgecolor=border, linewidth=1.3, zorder=4))
+    ax.text(cx, cy, label, ha='center', va='center',
+            fontsize=fs, fontweight='bold', color=LABEL, zorder=5)
 
-cell_w, cell_h = 1.1, 0.75
-node_r = 0.22
-mul_r  = 0.22
 
-# ── Cell state highway (top) ──────────────────────────────────────────────────
-# c_{t-1} entering from left
-arr(ax, 0.3, highway_y, 1.5, highway_y, col=highway_col, lw=2.0)
-ax.text(0.15, highway_y + 0.25, 'c_{t-1}', fontsize=9, color=highway_col, fontweight='bold')
+def arr(x1, y1, x2, y2, col=HARR, lw=1.4):
+    ax.annotate('', xy=(x2, y2), xytext=(x1, y1),
+                arrowprops=dict(arrowstyle='->', color=col, lw=lw))
 
-# c_t exiting right
-arr(ax, 9.5, highway_y, 10.7, highway_y, col=highway_col, lw=2.0)
-ax.text(10.75, highway_y + 0.25, 'c_t', fontsize=9, color=highway_col, fontweight='bold')
 
-# Highway line segments between operations
-ax.plot([1.5, xf - mul_r], [highway_y, highway_y], color=highway_col, lw=2.0, zorder=2)
-ax.plot([xf + mul_r, xi + mul_r + 0.3], [highway_y, highway_y], color=highway_col, lw=2.0, zorder=2)
-ax.plot([xi + mul_r + 0.3, 9.5], [highway_y, highway_y], color=highway_col, lw=2.0, zorder=2)
+def line(x1, y1, x2, y2, col=HARR, lw=1.4, ls='-'):
+    ax.plot([x1, x2], [y1, y2], color=col, lw=lw, linestyle=ls, zorder=2)
 
-# ── Multiply circle: c_{t-1} × f_t (forget) ──────────────────────────────────
-circle(ax, xf, highway_y, mul_r, '#fce7f3', '#9d174d', '×', fontsize=10)
 
-# ── Add circle: + i_t * c̃_t ──────────────────────────────────────────────────
-add_x = xi + mul_r + 0.3
-circle(ax, add_x, highway_y, mul_r, '#fef9c3', '#ca8a04', '+', fontsize=11)
+# ═══════════════════════════════════════════════════════════════════════════════
+# CELL STATE HIGHWAY
+# ═══════════════════════════════════════════════════════════════════════════════
+arr(0.3, HWY_Y, MUL_F_X - NR, HWY_Y, col=HWY, lw=2.2)
+line(MUL_F_X + NR, HWY_Y, ADD_X - NR, HWY_Y, col=HWY, lw=2.2)
+arr(ADD_X + NR, HWY_Y, 11.5, HWY_Y, col=HWY, lw=2.2)
 
-# ── Gate boxes ────────────────────────────────────────────────────────────────
-box(ax, xf, gate_y, cell_w, cell_h, gate_fills['f'], gate_borders['f'], 'σ', 'forget\ngate f_t')
-box(ax, xi, gate_y, cell_w, cell_h, gate_fills['i'], gate_borders['i'], 'σ', 'input\ngate i_t')
-box(ax, xc, gate_y, cell_w, cell_h, gate_fills['c'], gate_borders['c'], 'tanh', 'candidate\nc̃_t')
-box(ax, xo, gate_y, cell_w, cell_h, gate_fills['o'], gate_borders['o'], 'σ', 'output\ngate o_t')
+ax.text(0.15, HWY_Y + 0.28, r'$c_{t-1}$', fontsize=9.5,
+        color=HWY, fontweight='bold', ha='left')
+ax.text(11.55, HWY_Y + 0.28, r'$c_t$', fontsize=9.5,
+        color=HWY, fontweight='bold', ha='left')
 
-# ── Multiply circle: i_t × c̃_t → add circle ─────────────────────────────────
-mul_ic_x = (xi + xc) / 2 + 0.1
-mul_ic_y = gate_y + 1.1
-circle(ax, mul_ic_x, mul_ic_y, mul_r, '#fef9c3', '#ca8a04', '×', fontsize=10)
+node(MUL_F_X, HWY_Y, GF['f'], GB['f'], '×', fs=12)
+node(ADD_X, HWY_Y, '#fef9c3', '#ca8a04', '+', fs=13)
 
-arr(ax, xi, gate_y + cell_h/2, mul_ic_x - 0.1, mul_ic_y - mul_r, col=gate_borders['i'], lw=1.2)
-arr(ax, xc, gate_y + cell_h/2, mul_ic_x + 0.1, mul_ic_y - mul_r, col=gate_borders['c'], lw=1.2)
-arr(ax, mul_ic_x, mul_ic_y + mul_r, add_x - mul_r, highway_y, col=arrow_col, lw=1.2)
+# ═══════════════════════════════════════════════════════════════════════════════
+# GATE BOXES
+# ═══════════════════════════════════════════════════════════════════════════════
+gate_box(XF, 'f', 'σ', 'forget  $f_t$')
+gate_box(XI, 'i', 'σ', 'input  $i_t$')
+gate_box(XC, 'c', 'tanh', 'candidate  $\\tilde{c}_t$')
+gate_box(XO, 'o', 'σ', 'output  $o_t$')
 
-# ── Forget gate → multiply on highway ────────────────────────────────────────
-arr(ax, xf, gate_y + cell_h/2, xf, highway_y - mul_r, col=gate_borders['f'], lw=1.2)
+# ═══════════════════════════════════════════════════════════════════════════════
+# FORGET GATE → × ON HIGHWAY
+# ═══════════════════════════════════════════════════════════════════════════════
+arr(XF, GATE_Y + GH/2, XF, HWY_Y - NR, col=GB['f'], lw=1.4)
 
-# ── tanh(c_t) → multiply with o_t → h_t ─────────────────────────────────────
-tanh_ct_x = xo - 0.9
-tanh_ct_y = highway_y - 1.1
-box(ax, tanh_ct_x, tanh_ct_y, 0.85, 0.6, '#f3f4f6', '#9ca3af', 'tanh', fontsize=8)
+# ═══════════════════════════════════════════════════════════════════════════════
+# INPUT GATE × CANDIDATE → + ON HIGHWAY
+# Multiply node sits directly below the + node so the final arrow is vertical.
+# ═══════════════════════════════════════════════════════════════════════════════
+MUL_IC_X = ADD_X          # same x as the + node
+MUL_IC_Y = GATE_Y + 1.2
 
-# c_t down to tanh box
-arr(ax, tanh_ct_x + 0.1, highway_y, tanh_ct_x + 0.1, tanh_ct_y + 0.3,
-    col=highway_col, lw=1.4)
+node(MUL_IC_X, MUL_IC_Y, '#fef9c3', '#ca8a04', '×', fs=12)
 
-# multiply circle: o_t × tanh(c_t)
-mul_o_x = xo - 0.1
-mul_o_y = tanh_ct_y
-circle(ax, mul_o_x, mul_o_y, mul_r, '#dcfce7', '#15803d', '×', fontsize=10)
+# input gate: go straight up to MUL_IC_Y, then right to MUL_IC_X
+line(XI, GATE_Y + GH/2, XI, MUL_IC_Y, col=GB['i'], lw=1.4)
+arr(XI, MUL_IC_Y, MUL_IC_X - NR, MUL_IC_Y, col=GB['i'], lw=1.4)
 
-arr(ax, tanh_ct_x + 0.43, tanh_ct_y, mul_o_x - mul_r, mul_o_y, col=arrow_col, lw=1.2)
-arr(ax, xo, gate_y + cell_h/2, xo, mul_o_y + mul_r, col=gate_borders['o'], lw=1.2)
+# candidate gate: go straight up to MUL_IC_Y, then left to MUL_IC_X
+line(XC, GATE_Y + GH/2, XC, MUL_IC_Y, col=GB['c'], lw=1.4)
+arr(XC, MUL_IC_Y, MUL_IC_X + NR, MUL_IC_Y, col=GB['c'], lw=1.4)
 
-# h_t output downward
-arr(ax, mul_o_x, mul_o_y - mul_r, mul_o_x, hidden_y + 0.22,
-    col='#15803d', lw=1.8)
-ax.text(mul_o_x + 0.2, (mul_o_y - mul_r + hidden_y + 0.22) / 2,
-        'h_t', fontsize=9, color='#15803d', fontweight='bold')
+# multiply node → + node: straight vertical
+arr(MUL_IC_X, MUL_IC_Y + NR, ADD_X, HWY_Y - NR, col=HARR, lw=1.4)
 
-# h_t circle
-circle(ax, mul_o_x, hidden_y, 0.22, '#dcfce7', '#15803d', 'h_t', fontsize=8)
+# ═══════════════════════════════════════════════════════════════════════════════
+# OUTPUT GATE PATH: c_t → tanh → × ← o_t  →  h_t
+# ═══════════════════════════════════════════════════════════════════════════════
+TANH_X    = 10.8
+TANH_Y    = GATE_Y + 1.2
+MUL_OUT_X = 10.8
+MUL_OUT_Y = TANH_Y - 1.0
 
-# ── Input row: h_{t-1} and x_t feed all gates ────────────────────────────────
-# h_{t-1} from left
-arr(ax, 0.3, hidden_y, xf - cell_w/2 - 0.1, hidden_y, col='#374151', lw=1.6)
-ax.text(0.15, hidden_y + 0.25, 'h_{t-1}', fontsize=9, color='#374151', fontweight='bold')
+small_box(TANH_X, TANH_Y, 0.9, 0.55, '#f3f4f6', '#9ca3af', 'tanh', fs=8.5)
 
-# horizontal bus at hidden_y feeding all gates
-ax.plot([xf - cell_w/2 - 0.1, xo + cell_w/2], [hidden_y, hidden_y],
-        color='#374151', lw=1.4, zorder=2)
+# c_t taps down from highway at TANH_X
+line(TANH_X, HWY_Y, TANH_X, TANH_Y + 0.28, col=HWY, lw=1.8)
+arr(TANH_X, TANH_Y + 0.29, TANH_X, TANH_Y + 0.28, col=HWY, lw=1.8)
 
-for gx in [xf, xi, xc, xo]:
-    arr(ax, gx, hidden_y, gx, gate_y - cell_h/2, col='#374151', lw=1.2)
+# tanh → multiply node (straight down)
+arr(TANH_X, TANH_Y - 0.28, MUL_OUT_X, MUL_OUT_Y + NR, col=HARR, lw=1.4)
 
-# x_t from below
-input_y_pos = 0.5
-for gx in [xf, xi, xc, xo]:
-    ax.plot([gx, gx], [input_y_pos + 0.15, hidden_y - 0.01],
-            color='#2563eb', lw=1.0, linestyle='dotted', zorder=1)
+# multiply node
+node(MUL_OUT_X, MUL_OUT_Y, GF['o'], GB['o'], '×', fs=12)
 
-ax.annotate('', xy=(5.3, input_y_pos + 0.15), xytext=(0.5, input_y_pos + 0.15),
-            arrowprops=dict(arrowstyle='->', color='#2563eb', lw=1.3))
-ax.text(0.15, input_y_pos + 0.15, 'x_t', fontsize=9, color='#2563eb', fontweight='bold',
-        va='center')
-ax.text(5.5, input_y_pos - 0.1,
-        '(dotted lines: x_t feeds all four computations)',
-        ha='center', fontsize=7.5, color=dim_col)
+# output gate → multiply node: up from gate top, then right to node
+arr(XO, GATE_Y + GH/2, XO, MUL_OUT_Y, col=GB['o'], lw=1.4)
+arr(XO + NR, MUL_OUT_Y, MUL_OUT_X - NR, MUL_OUT_Y, col=GB['o'], lw=1.4)
 
-# ── Legend ────────────────────────────────────────────────────────────────────
+# h_t drops straight down from multiply node
+arr(MUL_OUT_X, MUL_OUT_Y - NR, MUL_OUT_X, HID_Y + NR, col=GREEN, lw=1.8)
+ax.text(MUL_OUT_X + 0.25, (MUL_OUT_Y - NR + HID_Y + NR) / 2,
+        r'$h_t$', fontsize=9.5, color=GREEN, fontweight='bold')
+
+node(MUL_OUT_X, HID_Y, GF['o'], GB['o'], r'$h_t$', fs=8)
+
+# h_t exits right — mirrors h_{t-1} entering from left
+arr(MUL_OUT_X + NR, HID_Y, 12.5, HID_Y, col=GREEN, lw=1.8)
+ax.text(12.55, HID_Y + 0.28, r'$h_t$', fontsize=9.5,
+        color=GREEN, fontweight='bold', ha='left')
+ax.text(12.55, HID_Y - 0.05, '(output + next\nhidden state)', fontsize=7,
+        color=GREEN, ha='left', va='top')
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# INPUT BUS: h_{t-1} and x_t feed all four gates
+# ═══════════════════════════════════════════════════════════════════════════════
+
+# h_{t-1} solid bus — ends at XO + GW/2, no extension beyond
+arr(0.3, HID_Y, XF - GW/2 - 0.05, HID_Y, col=HWY, lw=1.8)
+line(XF - GW/2 - 0.05, HID_Y, XO + GW/2, HID_Y, col=HWY, lw=1.6)
+ax.text(0.15, HID_Y + 0.28, r'$h_{t-1}$', fontsize=9.5,
+        color=HWY, fontweight='bold', ha='left')
+
+for gx in [XF, XI, XC, XO]:
+    arr(gx, HID_Y, gx, GATE_Y - GH/2, col=HWY, lw=1.3)
+
+# x_t bus
+arr(0.3, XT_Y, XO + GW/2, XT_Y, col=BLUE, lw=1.6)
+ax.text(0.15, XT_Y + 0.22, r'$x_t$', fontsize=9.5,
+        color=BLUE, fontweight='bold', ha='left')
+
+for gx in [XF, XI, XC, XO]:
+    line(gx, XT_Y, gx, HID_Y - NR - 0.05, col=BLUE, lw=1.1, ls='dotted')
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# TITLE
+# ═══════════════════════════════════════════════════════════════════════════════
+ax.text(6.5, 6.75, 'LSTM Cell', ha='center', va='center',
+        fontsize=12, fontweight='bold', color=LABEL)
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# LEGEND — placed below the axes, no overlap
+# ═══════════════════════════════════════════════════════════════════════════════
 legend_items = [
-    mpatches.Patch(facecolor=gate_fills['f'], edgecolor=gate_borders['f'], label='Forget gate  fₜ = σ(Wf hₜ₋₁ + Uf xₜ + bf)'),
-    mpatches.Patch(facecolor=gate_fills['i'], edgecolor=gate_borders['i'], label='Input gate   iₜ = σ(Wi hₜ₋₁ + Ui xₜ + bi)'),
-    mpatches.Patch(facecolor=gate_fills['c'], edgecolor=gate_borders['c'], label='Candidate    c̃ₜ = tanh(Wc hₜ₋₁ + Uc xₜ + bc)'),
-    mpatches.Patch(facecolor=gate_fills['o'], edgecolor=gate_borders['o'], label='Output gate  oₜ = σ(Wo hₜ₋₁ + Uo xₜ + bo)'),
-    mpatches.Patch(facecolor='white', edgecolor=highway_col, label='Cell state   cₜ = fₜ⊙cₜ₋₁ + iₜ⊙c̃ₜ'),
+    mpatches.Patch(facecolor=GF['f'], edgecolor=GB['f'],
+                   label=r'Forget gate   $f_t = \sigma(W_f h_{t-1} + U_f x_t + b_f)$'),
+    mpatches.Patch(facecolor=GF['i'], edgecolor=GB['i'],
+                   label=r'Input gate    $i_t = \sigma(W_i h_{t-1} + U_i x_t + b_i)$'),
+    mpatches.Patch(facecolor=GF['c'], edgecolor=GB['c'],
+                   label=r'Candidate     $\tilde{c}_t = \tanh(W_c h_{t-1} + U_c x_t + b_c)$'),
+    mpatches.Patch(facecolor=GF['o'], edgecolor=GB['o'],
+                   label=r'Output gate   $o_t = \sigma(W_o h_{t-1} + U_o x_t + b_o)$'),
+    mpatches.Patch(facecolor='white', edgecolor=HWY,
+                   label=r'Cell state    $c_t = f_t \odot c_{t-1} + i_t \odot \tilde{c}_t$'),
+    mpatches.Patch(facecolor='white', edgecolor=GREEN,
+                   label=r'Hidden state  $h_t = o_t \odot \tanh(c_t)$'),
+    mpatches.Patch(facecolor='#fce7f3', edgecolor='#9d174d',
+                   label=r'$\times$  element-wise multiplication ($\odot$)'),
+    mpatches.Patch(facecolor='#fef9c3', edgecolor='#ca8a04',
+                   label=r'$+$  element-wise addition'),
 ]
-ax.legend(handles=legend_items, loc='lower left', fontsize=7.8,
-          framealpha=0.95, edgecolor='#d1d5db', bbox_to_anchor=(0.0, 0.0))
 
-ax.text(5.5, 6.7, 'LSTM Cell — cell state highway (top) and three gates',
-        ha='center', va='center', fontsize=11, fontweight='bold', color='#111111')
+fig.legend(handles=legend_items,
+           loc='lower center',
+           ncol=2,
+           fontsize=10,
+           framealpha=0.97,
+           edgecolor='#d1d5db',
+           bbox_to_anchor=(0.5, 0.01),
+           bbox_transform=fig.transFigure,
+           handlelength=1.5,
+           handleheight=1.2,
+           borderpad=0.8,
+           labelspacing=0.6)
 
-plt.tight_layout()
+plt.subplots_adjust(bottom=0.26)
+
 out = os.path.join(os.path.dirname(__file__), '..', 'images', 'lstm_architecture.png')
 plt.savefig(out, dpi=150, bbox_inches='tight', facecolor='white', edgecolor='none')
 plt.close()
-print("Saved lstm_architecture.png")
+print('Saved lstm_architecture.png')
