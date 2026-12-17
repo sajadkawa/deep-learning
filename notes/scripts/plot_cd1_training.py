@@ -6,9 +6,9 @@ fig.patch.set_facecolor('white')
 
 titles = ['Positive Phase', 'Negative Phase', 'Weight Update']
 subtitles = [
-    'Clamp v to data\nInfer h ~ P(h|v)',
-    'Reconstruct v̂ ~ P(v|h)\nInfer ĥ ~ P(h|v̂)',
-    'Δw = η(⟨vhᵀ⟩ₐₑₐₐ − ⟨v̂ĥᵀ⟩ₘₒₑₑₗ)',
+    'Clamp $v$ to data\nInfer $h \\sim P(h|v)$',
+    'Reconstruct $\\hat{v} \\sim P(v|h)$\nInfer $\\hat{h} \\sim P(h|\\hat{v})$',
+    r'$\Delta w = \eta(\langle v h^T \rangle_{\mathrm{data}} - \langle \hat{v} \hat{h}^T \rangle_{\mathrm{model}})$',
 ]
 
 n_v, n_h = 3, 2
@@ -56,10 +56,10 @@ for col, ax in enumerate(axes):
 
 for spine_x in [0.355, 0.688]:
     fig.add_artist(plt.matplotlib.patches.FancyArrowPatch(
-        (spine_x, 0.5), (spine_x + 0.005, 0.5),
+        (spine_x - 0.015, 0.5), (spine_x + 0.015, 0.5),
         transform=fig.transFigure,
         arrowstyle='->', color='#9ca3af',
-        mutation_scale=15, linewidth=1.5
+        mutation_scale=15, linewidth=1.6
     ))
 
 plt.tight_layout(pad=1.2)

@@ -2,430 +2,248 @@
 
 ---
 
-## Part 1: Stochastic Neurons and Temperature
+## Part 1: Stochastic Neurons, Architecture, and Temperature
 
-**Note 08** introduced the Boltzmann machine as an energy-based model with visible and hidden units. The neurons there were described as stochastic — they fire probabilistically rather than deterministically. This part makes that precise.
+**Note 08** introduced the Boltzmann machine as an energy-based generative model, and **Note 15** studied Hopfield networks as deterministic associative memories. Unlike standard feedforward networks — which map an input $x$ to a single deterministic output $\hat{y}$ — a **Boltzmann machine** aims to learn the **probability distribution** of the training data so it can represent uncertainty and generate plausible patterns.
 
-### Why Stochastic Neurons
+### Binary Stochastic Neurons
 
-A deterministic neuron always produces the same output for the same input. This is useful for prediction, but it is a poor model of uncertainty. A generative model — one that learns a probability distribution over data — needs neurons that can represent uncertainty: sometimes firing, sometimes not, with a probability that reflects how strongly the evidence supports activation.
+Every neuron in a standard Boltzmann machine takes a binary state: $1$ (active / ON) or $0$ (inactive / OFF). Rather than thresholding a weighted sum deterministically, each neuron uses a **probability** to decide whether to turn ON:
 
-A **stochastic binary neuron** fires (outputs 1) with a probability that depends on its net input:
+- A deterministic neuron with activation $0.8$ outputs $0.8$ (or always fires if thresholded above $0.5$).
+- A stochastic neuron with firing probability $0.8$ turns ON ($1$) with $80\%$ probability and OFF ($0$) with $20\%$ probability.
 
-$$P(s_i = 1) = \sigma(\text{net}_i) = \frac{1}{1 + e^{-\text{net}_i}}$$
+Because its states are sampled randomly according to learned probabilities, a Boltzmann machine is a **stochastic neural network**.
 
-Where $\text{net}_i = \sum_j w_{ij} s_j + b_i$ is the weighted sum of inputs plus bias. This is the sigmoid function — the same one used as a deterministic activation in feedforward networks, but here interpreted as a probability.
+### Visible and Hidden Units
 
-### Temperature
+A Boltzmann machine splits its neurons into two functional groups:
 
-The **temperature parameter T** controls how sharply the probability responds to the net input:
+- **Visible units ($v = (v_1, \ldots, v_m)$):** The observed interface to the data. When modelling $4 \times 4$ binary images of digits, for example, each of the $16$ pixels is one visible unit ($v_i \in \{0, 1\}$).
+- **Hidden units ($h = (h_1, \ldots, h_n)$):** Internal latent units not given in the training data. During training, hidden units automatically discover useful statistical features — such as horizontal strokes, vertical strokes, curves, or loops — that explain why certain visible units turn ON together.
+
+> Visible units represent what we observe in the data; hidden units represent the latent features the network discovers to explain higher-order correlations among those visible units.
+
+### Weights, Biases, and Temperature
+
+Connections between units are symmetric ($w_{ij} = w_{ji}$, with no self-connections $w_{ii} = 0$) and control how units influence one another:
+
+- **Positive weight ($w_{ij} > 0$):** encourages units $i$ and $j$ to be active together.
+- **Negative weight ($w_{ij} < 0$):** discourages units $i$ and $j$ from being active together.
+- **Zero weight ($w_{ij} = 0$):** no direct interaction.
+- **Biases ($a_i$ for visible, $b_j$ for hidden):** control each neuron's baseline tendency to be ON even with zero input from other units.
+
+A stochastic unit $s_i$ fires with probability determined by its net input $\text{net}_i = \sum_j w_{ij} s_j + b_i$ and a **temperature parameter** $T > 0$:
 
 $$P(s_i = 1) = \sigma\!\left(\frac{\text{net}_i}{T}\right) = \frac{1}{1 + e^{-\text{net}_i / T}}$$
 
-```
-T → 0:   σ(netᵢ / T) → step function
-         → neuron fires deterministically when netᵢ > 0, silent when netᵢ < 0
-         → the network settles into a single fixed state
+| Temperature | Effect on $\sigma(\text{net}_i / T)$ | Network behaviour |
+|---|---|---|
+| $T \to 0$ | Approaches a hard step function | Deterministic firing ($\text{net}_i > 0 \Rightarrow 1$); settles into a single state |
+| $T = 1$ | Standard sigmoid | Balanced stochastic sampling (used during training) |
+| $T \to \infty$ | Approaches $0.5$ for all $\text{net}_i$ | Purely random uniform exploration regardless of weights |
 
-T → ∞:   σ(netᵢ / T) → 0.5 for all netᵢ
-         → neuron fires randomly with probability 0.5 regardless of input
-         → the network explores states uniformly
-
-T = 1:   standard sigmoid — intermediate stochasticity
-```
-
-Temperature comes from statistical physics, where it controls the tendency of a physical system to explore high-energy states. At low temperature, a physical system settles into its lowest-energy configuration. At high temperature, thermal fluctuations allow it to explore freely. The Boltzmann machine borrows this analogy directly.
-
-> Temperature controls the exploration-exploitation tradeoff in the network's state space. High temperature explores broadly; low temperature exploits the current energy landscape. Training typically uses $T = 1$ and anneals toward lower $T$ to find stable configurations.
+> Temperature controls the exploration–exploitation tradeoff in state space: high $T$ explores broadly across configurations, while low $T$ concentrates probability on the lowest-energy states.
 
 ---
 
-## Part 2: The Boltzmann Distribution
+## Part 2: Energy Function and the Boltzmann Distribution
+
+Instead of propagating signals forward layer by layer, a Boltzmann machine assigns a scalar **energy** to every possible joint configuration of its neurons $(v, h)$. Think of energy as a compatibility score: arrangements of ON/OFF states that match what the network has learned get **low energy**; incompatible arrangements get **high energy**.
 
 ### Energy Function
 
-The energy of a state $s = (s_1, s_2, \ldots, s_n)$ in a Boltzmann machine is:
+For a general network with state vector $s = (s_1, \ldots, s_N)$ and symmetric weights ($w_{ij} = w_{ji}$, $w_{ii} = 0$), the energy is:
 
-$$E(s) = -\sum_{i<j} w_{ij} s_i s_j - \sum_i b_i s_i$$
+$$E(s) = -\sum_{i < j} w_{ij} s_i s_j - \sum_i b_i s_i$$
 
-Where $w_{ij}$ is the symmetric weight between units $i$ and $j$ ($w_{ij} = w_{ji}$, no self-connections), and $b_i$ is the bias of unit $i$. Lower energy means a more preferred configuration.
+When units are partitioned into visible units $v$ and hidden units $h$ — and intra-layer connections ($v$–$v$ and $h$–$h$) are omitted, as in a Restricted Boltzmann Machine (Part 4) — the energy takes the clean bipartite form:
 
-For a network with visible units $v$ and hidden units $h$, the energy is:
+$$E(v, h) = -\sum_{i, j} w_{ij} v_i h_j - \sum_i a_i v_i - \sum_j b_j h_j$$
 
-$$E(v, h) = -\sum_{ij} w_{ij} v_i h_j - \sum_i a_i v_i - \sum_j b_j h_j$$
+Breaking this down term by term makes the minus signs intuitive:
 
-Where $a_i$ are visible biases and $b_j$ are hidden biases.
+1. **Visible–hidden interaction ($-\sum_{i,j} w_{ij} v_i h_j$):** Because $v_i, h_j \in \{0, 1\}$, the product $v_i h_j$ equals $1$ **only when both units are ON** and $0$ otherwise. When $w_{ij} > 0$ and both are ON, $-w_{ij} v_i h_j$ is negative — lowering the energy.
+2. **Visible biases ($-\sum_i a_i v_i$):** A positive bias $a_i > 0$ lowers energy whenever $v_i = 1$.
+3. **Hidden biases ($-\sum_j b_j h_j$):** A positive bias $b_j > 0$ lowers energy whenever $h_j = 1$.
 
-### Deriving the Boltzmann Distribution
+*(In a full Boltzmann machine, two additional sums — $-\sum_{i<k} u_{ik} v_i v_k$ and $-\sum_{j<l} c_{jl} h_j h_l$ — account for connections within the visible and hidden layers.)*
 
-The probability of the network being in state $s$ is proportional to $e^{-E(s)/T}$. This is the **Boltzmann distribution** from statistical physics:
+### The Boltzmann Distribution
 
-$$P(s) = \frac{e^{-E(s)/T}}{Z}$$
+To convert energies into probabilities, statistical physics uses the **Boltzmann distribution**:
 
-Where $Z$ is the **partition function** — the sum over all possible states, ensuring probabilities sum to 1:
+$$P(v, h) = \frac{e^{-E(v, h) / T}}{Z}, \qquad Z = \sum_{v, h} e^{-E(v, h) / T}$$
 
-$$Z = \sum_s e^{-E(s)/T}$$
+Here $e^{-E(v, h)/T}$ turns every energy into a strictly positive score (at $T = 1$, $E = -3 \Rightarrow e^3 \approx 20.086$, whereas $E = +2 \Rightarrow e^{-2} \approx 0.135$), and the **partition function** $Z$ sums those scores over every possible configuration so that all probabilities sum to $1$.
 
-**Why this form?** The Boltzmann distribution is the unique distribution that maximises entropy subject to a fixed expected energy. It assigns higher probability to lower-energy states, with the sharpness of that preference controlled by $T$.
-
-At $T = 1$:
-
-$$P(s) = \frac{e^{-E(s)}}{Z}$$
-
-Lower energy → larger $e^{-E(s)}$ → higher probability. The network naturally favours low-energy states.
+> Lower energy means exponentially higher probability, yet higher-energy states still retain non-zero probability. That stochastic spread is why the Boltzmann machine is a generative probability distribution rather than a deterministic lookup table.
 
 ### Worked Example
 
-A small network: 2 visible units (v₁, v₂), 1 hidden unit (h₁). Weights: w₁₁ = 1.0 (v₁–h₁), w₂₁ = 0.5 (v₂–h₁). All biases = 0. T = 1.
+Consider a minimal network with $2$ visible units $(v_1, v_2)$, $1$ hidden unit $(h_1)$, weights $w_{11} = 1.0$ ($v_1$–$h_1$) and $w_{21} = 0.5$ ($v_2$–$h_1$), zero biases ($a = 0, b = 0$), and $T = 1$.
 
-There are 2³ = 8 possible states. Computing energy for each:
+There are $2^3 = 8$ possible configurations. Evaluating $E(v, h) = -w_{11} v_1 h_1 - w_{21} v_2 h_1$, $e^{-E}$, and $P(v, h) = e^{-E} / Z$:
 
-```
-E(v, h) = −w₁₁ v₁ h₁ − w₂₁ v₂ h₁
+| State $(v_1, v_2, h_1)$ | $E(v, h)$ | $e^{-E(v, h)}$ | $P(v, h) = e^{-E} / Z$ |
+|---|---|---|---|
+| $(0, 0, 0)$ | $0.0$ | $1.0000$ | $0.0722$ |
+| $(0, 0, 1)$ | $0.0$ | $1.0000$ | $0.0722$ |
+| $(0, 1, 0)$ | $0.0$ | $1.0000$ | $0.0722$ |
+| $(0, 1, 1)$ | $-0.5$ | $1.6487$ | $0.1191$ |
+| $(1, 0, 0)$ | $0.0$ | $1.0000$ | $0.0722$ |
+| $(1, 0, 1)$ | $-1.0$ | $2.7183$ | $0.1963$ |
+| $(1, 1, 0)$ | $0.0$ | $1.0000$ | $0.0722$ |
+| $(1, 1, 1)$ | $-1.5$ | $4.4817$ | $0.3236$ |
 
-State (v₁,v₂,h₁)    E(s)
-─────────────────    ──────────────────────────────────────
-(0, 0, 0)            −1.0×0×0 − 0.5×0×0 = 0.0
-(0, 0, 1)            −1.0×0×1 − 0.5×0×1 = 0.0
-(0, 1, 0)            −1.0×0×0 − 0.5×1×0 = 0.0
-(0, 1, 1)            −1.0×0×1 − 0.5×1×1 = −0.5
-(1, 0, 0)            −1.0×1×0 − 0.5×0×0 = 0.0
-(1, 0, 1)            −1.0×1×1 − 0.5×0×1 = −1.0
-(1, 1, 0)            −1.0×1×0 − 0.5×1×0 = 0.0
-(1, 1, 1)            −1.0×1×1 − 0.5×1×1 = −1.5
-```
+Summing the third column gives the partition function:
 
-Computing e^(−E) and Z:
+$$Z = 5(1.0000) + 1.6487 + 2.7183 + 4.4817 = 13.8487$$
 
-```
-State (v₁,v₂,h₁)    E(s)    e^(−E)
-─────────────────    ──────  ──────────
-(0, 0, 0)            0.0     1.0000
-(0, 0, 1)            0.0     1.0000
-(0, 1, 0)            0.0     1.0000
-(0, 1, 1)           −0.5     1.6487
-(1, 0, 0)            0.0     1.0000
-(1, 0, 1)           −1.0     2.7183
-(1, 1, 0)            0.0     1.0000
-(1, 1, 1)           −1.5     4.4817
-
-Z = 1.0 + 1.0 + 1.0 + 1.6487 + 1.0 + 2.7183 + 1.0 + 4.4817 = 13.8487
-```
-
-Probabilities:
-
-```
-P(1,1,1) = 4.4817 / 13.8487 = 0.3236   ← most probable — lowest energy
-P(1,0,1) = 2.7183 / 13.8487 = 0.1963
-P(0,1,1) = 1.6487 / 13.8487 = 0.1190
-P(others) = 1.0 / 13.8487   = 0.0722 each
-```
-
-The state where all units are active (v₁=1, v₂=1, h₁=1) has the lowest energy and the highest probability — the network has learned to associate these units.
+Configuration $(1, 1, 1)$ has the lowest energy ($-1.5$) and therefore the highest probability ($32.36\%$), while all other configurations still retain small positive probability.
 
 ---
 
-## Part 3: Visible and Hidden Units
+## Part 3: Generative Learning — Positive and Negative Phases
 
-### The Generative Model
+The Boltzmann machine defines a probability distribution over observed data $v$ by marginalising out the hidden units:
 
-The Boltzmann machine defines a probability distribution over its visible units by marginalising over the hidden units:
+$$P(v) = \sum_h P(v, h) = \frac{\sum_h e^{-E(v, h)}}{Z}$$
 
-$$P(v) = \sum_h P(v, h) = \frac{\sum_h e^{-E(v,h)}}{Z}$$
+Training adjusts the weights and biases so that the model's distribution $P(v)$ matches the empirical distribution of the training dataset — raising the probability of training patterns (lowering their energy) and suppressing spurious patterns elsewhere.
 
-This is the model's distribution over data. The goal of learning is to adjust the weights so that P(v) matches the empirical distribution of the training data — the network should assign high probability to configurations that look like training examples and low probability to configurations that do not.
+### Deriving the Contrastive Learning Rule
 
-### What Hidden Units Do
+Maximising the log-likelihood $\log P(v) = \log \sum_h e^{-E(v, h)} - \log \sum_{v', h'} e^{-E(v', h')}$ by gradient ascent differentiates two terms:
 
-The visible units represent the data — pixel values, binary features, observed variables. The hidden units represent **latent features** — internal structure that the network discovers to explain the data.
+$$\frac{\partial \log P(v)}{\partial w_{ij}} = \underbrace{\langle v_i h_j \rangle_{\text{data}}}_{\text{from } \log \sum_h e^{-E(v,h)}} - \underbrace{\langle v_i h_j \rangle_{\text{model}}}_{\text{from } \log Z}$$
 
-```
-Example: learning from binary images of handwritten digits
-
-Visible units:   pixel values (observed)
-Hidden units:    stroke detectors, curve detectors, loop detectors
-                 (discovered — not specified by the designer)
-```
-
-Hidden units allow the model to capture statistical dependencies between visible units that cannot be represented by direct visible-to-visible connections alone. Two visible units that are never directly connected can still be correlated through a shared hidden unit that responds to both.
-
-> The hidden units are the mechanism by which the Boltzmann machine models complex, multi-modal distributions. Without them, the model can only capture pairwise correlations between visible units. With them, it can capture higher-order structure.
-
-### Conditional Distributions
-
-Given the visible units, the probability that hidden unit $j$ is active is:
-
-$$P(h_j = 1 \mid v) = \sigma\!\left(\sum_i w_{ij} v_i + b_j\right)$$
-
-This follows directly from the energy function — fixing $v$, the energy is linear in $h_j$, which gives a sigmoid conditional.
-
-Similarly, given the hidden units:
-
-$$P(v_i = 1 \mid h) = \sigma\!\left(\sum_j w_{ij} h_j + a_i\right)$$
-
-In a fully connected Boltzmann machine, these conditionals are not independent across units — computing $P(h|v)$ requires knowing the states of all other hidden units simultaneously, which makes inference intractable.
-
----
-
-## Part 4: Contrastive Hebbian Learning
-
-### The Learning Objective
-
-The goal is to maximise the log-likelihood of the training data under the model:
-
-$$\log P(v) = \log \sum_h e^{-E(v,h)} - \log Z$$
-
-Taking the gradient with respect to a weight $w_{ij}$:
-
-$$\frac{\partial \log P(v)}{\partial w_{ij}} = \langle v_i h_j \rangle_{\text{data}} - \langle v_i h_j \rangle_{\text{model}}$$
-
-Where:
-- $\langle v_i h_j \rangle_{\text{data}}$ = expected co-activation of $v_i$ and $h_j$ when $v$ is clamped to training data
-- $\langle v_i h_j \rangle_{\text{model}}$ = expected co-activation when the network runs freely
-
-The weight update is:
+This yields the **contrastive Hebbian learning rule** for weights and biases:
 
 $$\Delta w_{ij} = \eta \left( \langle v_i h_j \rangle_{\text{data}} - \langle v_i h_j \rangle_{\text{model}} \right)$$
 
-This is **contrastive Hebbian learning** — a difference of two Hebbian terms.
+$$\Delta a_i = \eta \left( \langle v_i \rangle_{\text{data}} - \langle v_i \rangle_{\text{model}} \right), \qquad \Delta b_j = \eta \left( \langle h_j \rangle_{\text{data}} - \langle h_j \rangle_{\text{model}} \right)$$
 
-### The Two Phases
+Each update compares two distinct phases:
 
-**Positive phase** — clamp visible units to a training example, let hidden units settle to equilibrium:
+- **Positive phase (data phase):** Clamp the visible units $v$ to an actual training example and let the hidden units sample according to $P(h \mid v)$. Measure $\langle v_i h_j \rangle_{\text{data}}$ — how often $v_i$ and $h_j$ are ON together when real data is present.
+- **Negative phase (model phase):** Unclamp $v$ and let both visible and hidden units run freely until sampling from the model's own distribution $P(v, h)$. Measure $\langle v_i h_j \rangle_{\text{model}}$ — how often they co-activate in the model's free "fantasies".
 
-```
-v is fixed to training data
-Hidden units update stochastically until equilibrium
-Measure <v_i h_j>_data — the co-activation statistics under the data
-```
+| Comparison | Weight update $\Delta w_{ij}$ | Intuition |
+|---|---|---|
+| $\langle v_i h_j \rangle_{\text{data}} > \langle v_i h_j \rangle_{\text{model}}$ | Increase $w_{ij}$ ($\Delta w_{ij} > 0$) | Strengthen co-activation observed in data but under-represented by model |
+| $\langle v_i h_j \rangle_{\text{data}} < \langle v_i h_j \rangle_{\text{model}}$ | Decrease $w_{ij}$ ($\Delta w_{ij} < 0$) | Suppress spurious co-activation hallucinated too often by model |
+| $\langle v_i h_j \rangle_{\text{data}} = \langle v_i h_j \rangle_{\text{model}}$ | Unchanged ($\Delta w_{ij} = 0$) | Model statistics already match the data for this pair |
 
-The positive phase strengthens connections between units that co-activate when the data is present.
+### Intuition Example
 
-**Negative phase** — release the visible units, let the entire network run freely to equilibrium:
+Suppose across $4$ observations in the positive phase, $(v_i, h_j)$ are both $1$ three times ($(1,1), (1,0), (1,1), (1,1)$), giving $\langle v_i h_j \rangle_{\text{data}} = 3/4 = 0.75$. In the negative phase, the free-running model activates them together only once out of $4$ steps, giving $\langle v_i h_j \rangle_{\text{model}} = 1/4 = 0.25$. With $\eta = 0.1$:
 
-```
-All units update freely — no clamping
-Network samples from its own distribution P(v, h)
-Measure <v_i h_j>_model — the co-activation statistics under the model
-```
+$$\Delta w_{ij} = 0.1\,(0.75 - 0.25) = +0.05$$
 
-The negative phase weakens connections between units that co-activate in the model's fantasy — configurations the model currently over-represents.
-
-The diagram below shows the two phases and the weight update that follows.
-
-![CD-1 training — positive phase, negative phase, weight update](images/cd1_training.png)
-
-### Intuition
-
-```
-<v_i h_j>_data > <v_i h_j>_model:
-  v_i and h_j co-activate more in the data than the model predicts
-  → increase w_ij — make this co-activation more probable
-
-<v_i h_j>_data < <v_i h_j>_model:
-  v_i and h_j co-activate more in the model than in the data
-  → decrease w_ij — suppress this spurious co-activation
-```
-
-### Worked Example
-
-A network with 2 visible units and 1 hidden unit. Weights: w₁₁ = 0.5, w₂₁ = 0.3. Biases all 0. η = 0.1.
-
-**Training example:** v = (1, 0).
-
-**Positive phase** — clamp $v = (1, 0)$, compute $P(h_1 = 1 \mid v)$:
-
-$$\text{net}_{h_1} = w_{11} \times v_1 + w_{21} \times v_2 = 0.5 \times 1 + 0.3 \times 0 = 0.5$$
-
-$$P(h_1 = 1 \mid v) = \sigma(0.5) = \frac{1}{1 + e^{-0.5}} = 0.6225$$
-
-$$\langle v_1 h_1 \rangle_{\text{data}} = v_1 \times P(h_1{=}1|v) = 1 \times 0.6225 = 0.6225$$
-
-$$\langle v_2 h_1 \rangle_{\text{data}} = v_2 \times P(h_1{=}1|v) = 0 \times 0.6225 = 0.0000$$
-
-**Negative phase** — reconstruct v̂ from h₁, then re-infer h̃₁.
-
-Sample $h_1 \sim P(h_1{=}1|v) = 0.6225$. Use the expectation directly (mean-field approximation):
-
-$$h_1 \approx 0.6225$$
-
-$$P(v_1{=}1 \mid h_1) = \sigma(w_{11} \times h_1) = \sigma(0.5 \times 0.6225) = \sigma(0.3113) = 0.5771$$
-
-$$P(v_2{=}1 \mid h_1) = \sigma(w_{21} \times h_1) = \sigma(0.3 \times 0.6225) = \sigma(0.1868) = 0.5466$$
-
-$$\text{net}_{\tilde{h}_1} = w_{11} \times P(v_1{=}1|h_1) + w_{21} \times P(v_2{=}1|h_1) = 0.5 \times 0.5771 + 0.3 \times 0.5466 = 0.2886 + 0.1640 = 0.4526$$
-
-$$P(\tilde{h}_1{=}1 \mid \hat{v}) = \sigma(0.4526) = 0.6113$$
-
-$$\langle v_1 h_1 \rangle_{\text{model}} = P(v_1{=}1|h_1) \times P(\tilde{h}_1{=}1|\hat{v}) = 0.5771 \times 0.6113 = 0.3528$$
-
-$$\langle v_2 h_1 \rangle_{\text{model}} = P(v_2{=}1|h_1) \times P(\tilde{h}_1{=}1|\hat{v}) = 0.5466 \times 0.6113 = 0.3341$$
-
-**Weight updates:**
-
-$$\Delta w_{11} = 0.1 \times (0.6225 - 0.3528) = 0.1 \times 0.2697 = 0.0270$$
-
-$$\Delta w_{21} = 0.1 \times (0.0000 - 0.3341) = 0.1 \times (-0.3341) = -0.0334$$
-
-$$w_{11} \leftarrow 0.5 + 0.0270 = 0.5270 \qquad w_{21} \leftarrow 0.3 - 0.0334 = 0.2666$$
-
-w₁₁ increased — the connection between v₁ and h₁ strengthened because v₁ was active in the data. w₂₁ decreased — the model was over-representing the v₂–h₁ co-activation relative to the data.
+The positive update lowers the energy of joint $(v_i = 1, h_j = 1)$ configurations so the model generates that co-occurrence more often.
 
 ### Why the Full Boltzmann Machine Is Intractable
 
-The negative phase requires computing ⟨vᵢ hⱼ⟩_model — the expected co-activation under the model's distribution. This requires sampling from P(v, h), which requires running Gibbs sampling until the network reaches thermal equilibrium.
-
-In a fully connected Boltzmann machine, the hidden units are not conditionally independent given v — each hidden unit's state depends on all other hidden units. Gibbs sampling must update one unit at a time, and convergence to equilibrium can require an exponential number of steps for large networks.
-
-This intractability is what motivated the Restricted Boltzmann Machine.
+Computing $\langle v_i h_j \rangle_{\text{model}}$ exactly requires summing over all $2^{m+n}$ configurations in $Z$, which is exponentially impossible for real inputs. Even approximating it by **Gibbs sampling** is slow in a full Boltzmann machine: because hidden units are coupled to other hidden units and visible units to other visible units, units cannot be updated in parallel. Reaching thermal equilibrium can require an exponential number of sequential single-unit steps.
 
 ---
 
-## Part 5: Restricted Boltzmann Machine
+## Part 4: Restricted Boltzmann Machine and Contrastive Divergence
 
-### The Restriction
+To make learning practical, the **Restricted Boltzmann Machine (RBM)** removes all connections within the visible layer and all connections within the hidden layer, leaving a **bipartite graph** with only visible–hidden weights $w_{ij}$.
 
-A **Restricted Boltzmann Machine (RBM)** removes all connections within the visible layer and all connections within the hidden layer. Only visible-to-hidden connections remain.
+The diagram below contrasts the dense intra-layer couplings of a full Boltzmann machine with the clean bipartite structure of an RBM.
 
-The diagram below shows the RBM architecture — a bipartite graph with no within-layer connections.
-
-![RBM architecture — bipartite graph, visible and hidden layers](images/rbm_architecture.png)
-
-The energy function simplifies to:
-
-$$E(v, h) = -\sum_{ij} w_{ij} v_i h_j - \sum_i a_i v_i - \sum_j b_j h_j$$
-
-This is the same form as the full Boltzmann machine, but now there are no $h_i h_j$ or $v_i v_j$ terms.
+![Full Boltzmann machine vs Restricted Boltzmann machine — removing intra-layer connections](images/bm_vs_rbm.png)
 
 ### Conditional Independence
 
-The restriction has a critical consequence. Given the visible units, the hidden units are **conditionally independent** of each other:
+Because no hidden unit connects to any other hidden unit, once $v$ is fixed every hidden unit depends **only** on $v$. Similarly, once $h$ is fixed every visible unit depends **only** on $h$. Both conditional distributions factorise completely:
 
-$$P(h \mid v) = \prod_j P(h_j \mid v)$$
+$$P(h \mid v) = \prod_{j=1}^{n} P(h_j \mid v), \qquad P(h_j = 1 \mid v) = \sigma\!\left(\sum_{i=1}^{m} w_{ij} v_i + b_j\right)$$
 
-Because there are no hidden-to-hidden connections, knowing $v$ tells you everything about each $h_j$ independently — no hidden unit's state depends on any other hidden unit's state.
+$$P(v \mid h) = \prod_{i=1}^{m} P(v_i \mid h), \qquad P(v_i = 1 \mid h) = \sigma\!\left(\sum_{j=1}^{n} w_{ij} h_j + a_i\right)$$
 
-Similarly, given the hidden units, the visible units are conditionally independent:
+This makes the positive phase exact and embarrassingly parallel: all $n$ hidden units can be computed in one matrix–vector multiply $W^T v + b$.
 
-$$P(v \mid h) = \prod_i P(v_i \mid h)$$
+### Contrastive Divergence (CD-$k$)
 
-The conditional probabilities are:
+Although computing $\langle v_i h_j \rangle_{\text{model}}$ at equilibrium remains intractable, **Contrastive Divergence** (Hinton, 2002) replaces the infinite Gibbs chain with just $k$ alternating parallel steps starting from the training vector $v^{(0)}$:
 
-$$P(h_j = 1 \mid v) = \sigma\!\left(\sum_i w_{ij} v_i + b_j\right)$$
+1. **Positive phase:** Given training sample $v^{(0)}$, compute $P(h \mid v^{(0)})$ in parallel and sample $h^{(0)}$.
+2. **$k$ Gibbs steps:** Reconstruct $v^{(1)} \sim P(v \mid h^{(0)})$, re-infer $h^{(1)} \sim P(h \mid v^{(1)})$, and repeat $k$ times to obtain $(v^{(k)}, h^{(k)})$.
+3. **Update parameters:**
+   $$\Delta w_{ij} = \eta\left(v_i^{(0)} h_j^{(0)} - v_i^{(k)} h_j^{(k)}\right), \qquad \Delta a_i = \eta\left(v_i^{(0)} - v_i^{(k)}\right), \qquad \Delta b_j = \eta\left(h_j^{(0)} - h_j^{(k)}\right)$$
 
-$$P(v_i = 1 \mid h) = \sigma\!\left(\sum_j w_{ij} h_j + a_i\right)$$
+In practice, **$k = 1$ (CD-1)** is usually sufficient: even one reconstruction step points the weights in a direction that lowers energy around real data and raises energy on immediate neighbours.
 
-### Contrastive Divergence (CD-k)
+The diagram below traces the three stages of one CD-1 update step.
 
-Conditional independence makes the positive phase exact — all hidden units can be sampled simultaneously given v. The negative phase is still intractable in principle, but the RBM structure allows an efficient approximation: **Contrastive Divergence**.
+![CD-1 training — positive phase, negative phase, weight update](images/cd1_training.png)
 
-Instead of running Gibbs sampling to equilibrium, CD-k runs only k steps:
+> CD-1 does not follow the exact log-likelihood gradient, because $v^{(1)}$ is only one step away from the data rather than drawn from equilibrium. Yet it works well in practice because one step already reveals where the model wants to drift away from the training manifold.
 
-```
-CD-k algorithm for one training example v⁽⁰⁾:
+### Worked Example — CD-1 Update
 
-1. Positive phase:
-   Sample h⁽⁰⁾ ~ P(h | v⁽⁰⁾)          ← all hidden units in parallel
+Take a $2$-visible, $1$-hidden RBM with $w_{11} = 0.5$, $w_{21} = 0.3$, all biases $0$, learning rate $\eta = 0.1$, and training example $v^{(0)} = (1, 0)$. Using expectations directly (mean-field step):
 
-2. k Gibbs steps:
-   Sample v⁽¹⁾ ~ P(v | h⁽⁰⁾)          ← reconstruct visible
-   Sample h⁽¹⁾ ~ P(h | v⁽¹⁾)          ← re-infer hidden
-   ... repeat k times ...
+1. **Positive phase ($v^{(0)} = (1, 0)$):**
+   $$\text{net}_{h_1} = 0.5(1) + 0.3(0) = 0.5 \quad\Rightarrow\quad P(h_1 = 1 \mid v^{(0)}) = \sigma(0.5) = \frac{1}{1 + e^{-0.5}} = 0.6225$$
+   $$\langle v_1 h_1 \rangle_{\text{data}} = 1 \times 0.6225 = 0.6225, \qquad \langle v_2 h_1 \rangle_{\text{data}} = 0 \times 0.6225 = 0.0000$$
 
-3. Weight update using k-step approximation:
-   Δw_ij = η × (v_i^(0) h_j^(0) − v_i^(k) h_j^(k))
-```
+2. **Negative phase ($1$-step reconstruction $\hat{v}$, then $\tilde{h}_1$):**
+   Using $h_1^{(0)} = 0.6225$:
+   $$P(v_1 = 1 \mid h_1^{(0)}) = \sigma(0.5 \times 0.6225) = \sigma(0.3113) = 0.5772$$
+   $$P(v_2 = 1 \mid h_1^{(0)}) = \sigma(0.3 \times 0.6225) = \sigma(0.1868) = 0.5465$$
+   Re-inferring the hidden probability from $\hat{v} = (0.5772, 0.5465)$:
+   $$\text{net}_{\tilde{h}_1} = 0.5(0.5772) + 0.3(0.5465) = 0.2886 + 0.1640 = 0.4526 \quad\Rightarrow\quad P(\tilde{h}_1 = 1 \mid \hat{v}) = \sigma(0.4526) = 0.6113$$
+   *(Without intermediate rounding, $P(\tilde{h}_1 = 1 \mid \hat{v}) = 0.6112$.)*
+   $$\langle v_1 h_1 \rangle_{\text{model}} = 0.5772 \times 0.6113 = 0.3528, \qquad \langle v_2 h_1 \rangle_{\text{model}} = 0.5465 \times 0.6113 = 0.3341$$
 
-**CD-1** (k = 1) is the standard in practice — one Gibbs step is sufficient for useful learning, even though it is a rough approximation of the true gradient. The approximation works because the reconstructed v⁽¹⁾ is already close to the data distribution after one step, so the negative phase statistics are a reasonable estimate of ⟨vᵢ hⱼ⟩_model.
+3. **CD-1 weight updates:**
+   $$\Delta w_{11} = 0.1(0.6225 - 0.3528) = +0.0270 \quad\Rightarrow\quad w_{11} \leftarrow 0.5 + 0.0270 = 0.5270$$
+   $$\Delta w_{21} = 0.1(0.0000 - 0.3341) = -0.0334 \quad\Rightarrow\quad w_{21} \leftarrow 0.3 - 0.0334 = 0.2666$$
 
-> CD-1 is not gradient descent on the log-likelihood — it is an approximation that works well in practice. The theoretical justification is that it minimises a different objective (contrastive divergence) that is correlated with the log-likelihood gradient near the data distribution.
-
-### Bias Updates
-
-The bias updates follow the same contrastive structure:
-
-$$\Delta a_i = \eta \left( v_i^{(0)} - v_i^{(1)} \right) \qquad \Delta b_j = \eta \left( h_j^{(0)} - h_j^{(1)} \right)$$
+Weight $w_{11}$ increases because $v_1 = 1$ appeared in the training data, while $w_{21}$ decreases because the model assigned too much probability to $v_2 = 1$.
 
 ---
 
-## Part 6: Deep Belief Networks
-
-### The Problem RBMs Solved
-
-Before 2006, training deep networks was practically impossible. Backpropagation through many layers caused vanishing gradients — the signal reaching early layers was too small to produce useful weight updates. Networks with more than two or three layers rarely trained successfully.
-
-The RBM provided a solution: **greedy layer-wise pre-training**.
+## Part 5: Deep Belief Networks, Variants, and Applications
 
 ### Greedy Layer-Wise Pre-Training
 
-A **Deep Belief Network (DBN)** is a stack of RBMs. It is built one layer at a time:
+Before 2006, training deep neural networks with standard sigmoid activations and random weights failed due to vanishing gradients (**Note 06**). Hinton, Osindero, and Teh (2006) showed that stacking RBMs into a **Deep Belief Network (DBN)** bypassed this barrier through **greedy layer-wise pre-training**:
 
-```
-Step 1:  Train RBM₁ on the raw training data v
-         RBM₁ learns to model P(v) using hidden layer h⁽¹⁾
+1. **Train $\text{RBM}_1$** on raw unlabelled data $v$ via CD-1 to learn first-layer features $h^{(1)}$ ($W^{(1)}$).
+2. **Freeze $\text{RBM}_1$**, treat $h^{(1)} = P(h^{(1)} = 1 \mid v)$ as input data, and **train $\text{RBM}_2$** to learn higher-level features $h^{(2)}$ ($W^{(2)}$). Repeat for as many layers as desired.
+3. **Fine-tune end-to-end:** Add a supervised output head on top and fine-tune all pre-trained weights jointly with backpropagation on labelled data $(v, y)$.
 
-Step 2:  Freeze RBM₁
-         Use the hidden activations h⁽¹⁾ = P(h⁽¹⁾=1 | v) as the new "data"
-         Train RBM₂ on h⁽¹⁾
-         RBM₂ learns to model P(h⁽¹⁾) using hidden layer h⁽²⁾
+The diagram below illustrates this two-stage process from layer-by-layer unsupervised pre-training to joint supervised fine-tuning.
 
-Step 3:  Freeze RBM₂
-         Use h⁽²⁾ as the new "data"
-         Train RBM₃ on h⁽²⁾
-         ...
+![Deep Belief Network — greedy layer-wise pre-training and end-to-end fine-tuning](images/dbn_pretraining.png)
 
-Repeat for as many layers as desired.
-```
+### Variants: DBN vs Deep Boltzmann Machine (DBM)
 
-Each RBM learns a higher-level representation of the layer below it. The first RBM learns features of the raw data. The second learns features of features. The third learns features of features of features — a hierarchy of abstractions, built one layer at a time.
+- **Deep Belief Network (DBN):** A hybrid model whose top two layers form an undirected RBM while lower layers have top-down directed connections after pre-training.
+- **Deep Boltzmann Machine (DBM):** Keeps undirected, bidirectional connections between all adjacent hidden layers throughout training, allowing top-down and bottom-up inference simultaneously — at higher computational cost.
 
-### Fine-Tuning
+### Applications and Modern Context
 
-After pre-training, the stacked RBMs form the initial weights of a deep network. A classification layer is added on top and the entire network is fine-tuned end-to-end with backpropagation:
+RBMs and Boltzmann machines were historically applied to **collaborative filtering** (notably Netflix Prize movie recommendations, predicting missing ratings as visible units), **unsupervised feature learning**, **dimensionality reduction**, and **combinatorial optimisation**.
 
-```
-Pre-training:   each RBM trained greedily, one layer at a time
-                → gives each layer a good starting point
-                → early layers already encode useful features
+In modern deep learning pipelines, greedy RBM pre-training is rarely needed because ReLU activations (**Note 04**), Xavier/He initialisation (**Note 10**), batch normalisation (**Note 11**), and residual connections (**Note 21**) allow deep networks to train directly from random weights — while the generative density-modelling ideas pioneered by Boltzmann machines evolved into **VAEs** (**Note 30**), **GANs** (**Note 31**), and diffusion models.
 
-Fine-tuning:    backpropagation through the full network
-                → adjusts all weights jointly for the classification task
-                → starts from a good initialisation, so gradients are useful
-```
-
-The pre-training solved the vanishing gradient problem not by fixing backpropagation, but by bypassing it — each layer was initialised to a useful representation before backpropagation was applied. By the time fine-tuning began, the gradients had something meaningful to work with.
-
-### Historical Significance and Modern Context
-
-The 2006 paper by Hinton, Osindero, and Teh ("A Fast Learning Algorithm for Deep Belief Nets") demonstrated that deep networks could be trained effectively using this approach. It reignited interest in deep learning after more than a decade of stagnation.
-
-```
-What DBNs contributed:
-  1. Proof of concept — deep networks can learn useful hierarchical representations
-  2. Greedy pre-training — a practical method for initialising deep networks
-  3. Generative modelling — networks that model P(v), not just P(y|v)
-
-Why DBNs are no longer the standard:
-  1. Better initialisation (He, Xavier) — Note 10
-  2. Batch normalisation — Note 11
-  3. ReLU activations — Note 04
-  4. These advances made deep networks trainable without pre-training
-```
-
-> DBNs are not widely used in modern practice, but they are conceptually important. They demonstrated that depth is learnable, introduced the idea of unsupervised pre-training, and established the generative modelling perspective that underlies VAEs, GANs, and diffusion models.
+> DBNs proved that deep architectures could learn rich hierarchical features, launching the modern deep learning era even though better initialisation and normalisation later replaced layer-wise pre-training.
 
 ---
 
 ## Summary
 
-Key takeaways:
-
-- Stochastic neurons fire with probability $P(s_i=1) = \sigma(\text{net}_i/T)$ — temperature $T$ controls sharpness: $T \to 0$ is deterministic, $T \to \infty$ is uniform random
-- The Boltzmann distribution $P(s) = e^{-E(s)/T} / Z$ assigns higher probability to lower-energy states; the partition function $Z$ sums over all states to normalise
-- Visible units represent observed data; hidden units represent latent features the network discovers to explain statistical structure in the data
-- Contrastive Hebbian learning: $\Delta w_{ij} = \eta(\langle v_i h_j \rangle_{\text{data}} - \langle v_i h_j \rangle_{\text{model}})$ — the positive phase measures co-activation under data, the negative phase measures co-activation under the model's own distribution
-- The full Boltzmann machine is intractable — the negative phase requires Gibbs sampling to equilibrium, which is exponentially slow for large networks
-- The RBM removes within-layer connections, making hidden units conditionally independent given visible units (and vice versa) — this makes the positive phase exact and enables the CD-k approximation
-- CD-1 runs one Gibbs step to approximate the negative phase — sufficient in practice despite being a rough approximation of the true gradient
-- A Deep Belief Network stacks RBMs trained greedily layer by layer — each layer learns features of the layer below, giving the full network a good initialisation before fine-tuning with backpropagation
-- DBNs solved the vanishing gradient problem through pre-training rather than fixing backpropagation; modern initialisation and batch normalisation have since made pre-training unnecessary
+- A Boltzmann machine uses stochastic binary neurons ($0$ or $1$) firing with probability $P(s_i = 1) = \sigma(\text{net}_i / T)$, where temperature $T$ controls the balance between deterministic settling ($T \to 0$) and random exploration ($T \to \infty$)
+- Visible units $v$ represent observed data and hidden units $h$ discover latent statistical features; weights control unit compatibility while biases set baseline firing tendencies
+- The energy function $E(v, h)$ assigns lower energy to compatible configurations, and the Boltzmann distribution $P(v, h) = e^{-E(v, h)/T} / Z$ converts energies into probabilities normalised by the partition function $Z$
+- Contrastive Hebbian learning updates weights by $\Delta w_{ij} = \eta(\langle v_i h_j \rangle_{\text{data}} - \langle v_i h_j \rangle_{\text{model}})$, strengthening data co-activations in the positive phase and weakening model hallucinations in the negative phase
+- Full Boltzmann machines are intractable due to intra-layer connections requiring slow sequential Gibbs sampling; the **Restricted Boltzmann Machine (RBM)** removes within-layer links to form a bipartite graph
+- In an RBM, hidden units are conditionally independent given $v$ (and vice versa), enabling fast parallel updates and practical training with $k$-step **Contrastive Divergence (`CD-1`)**
+- Stacking RBMs via greedy layer-wise unsupervised pre-training builds a **Deep Belief Network (DBN)** that bypassed early vanishing-gradient limits before ReLU, Xavier/He initialisation, and batch normalisation made end-to-end training standard
