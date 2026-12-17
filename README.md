@@ -10,6 +10,7 @@ Postgraduate level course notes, exercises, and resources.
 |---|---|
 | `notes/` | Lecture notes in order |
 | `exercises/` | Practice problems and questions |
+| `notebooks/` | Interactive Python and PyTorch notebooks |
 | `resources/` | References, papers, useful links |
 
 ---

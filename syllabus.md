@@ -209,3 +209,108 @@ Postgraduate level course.
 - Region proposal networks — anchor boxes, two-stage detection (Faster R-CNN)
 - YOLO — S×S grid, single forward pass, confidence = P(object) × IoU
 - IoU and non-maximum suppression — measuring box quality and removing duplicates
+
+---
+
+## Unit IV — Recurrent Networks and Sequence Models
+
+### 24 — Recurrent Neural Networks
+- Why feedforward networks fail on sequences — variable length, no memory across steps
+- RNN architecture — hidden state recurrence and weight sharing across time
+- Forward pass through time — unrolling the recurrence step by step
+- Backpropagation through time (BPTT) — gradients flowing back across unrolled steps
+- Vanishing gradient in RNNs — why long-range dependencies fade
+- Sequence task types and applications — one-to-many, many-to-one, many-to-many
+
+### 25 — LSTM and GRU
+- Why vanilla RNNs fail on long sequences — unstable repeated Jacobian products
+- LSTM architecture — cell state highway plus forget, input, and output gates
+- LSTM forward pass — worked example through gates and cell state update
+- GRU — simplified gating with update and reset gates, no separate cell state
+- LSTM vs GRU — parameter count, capacity, and compute tradeoffs
+
+### 26 — Encoder-Decoder Architectures
+- Sequence-to-sequence problem — mapping variable-length input and output sequences
+- Encoder — compressing the input sequence into a fixed-length context vector
+- Decoder — generating the target sequence step by step from the context vector
+- Forward pass worked example — tracing encoder and decoder hidden states
+- Bottleneck problem — why a single context vector loses information on long inputs
+- Applications — machine translation, summarisation, image captioning
+
+### 27 — Transformers and Attention Mechanism
+- Attention motivation — overcoming the seq2seq bottleneck and RNN sequential computation
+- High-level architecture — encoder and decoder stacks ($N = 6$), embeddings, token paths
+- Self-attention and Q, K, V framework — retrieval intuition and learned projections
+- Scaled dot-product attention — 6-step trace, $\sqrt{d_k}$ variance scaling, matrix form, complexity
+- Multi-head attention — parallel subspaces concatenated and projected via $W^O$
+- Positional encoding — sinusoidal position fingerprints added at input
+- Encoder block — residual connections, LayerNorm, and position-wise FFN
+- Decoder, causal masking, cross-attention, and output Linear + Softmax
+- Why Transformers replaced RNNs — parallelism, $O(1)$ path length, $O(T^2)$ tradeoff, variants
+
+### 28 — Attention and Memory Models
+- Soft vs hard attention — differentiable weighted average vs discrete selection
+- Self-attention — intra-sequence weighting and representation mixing
+- Memory-augmented networks — decoupling computation from external read/write memory
+- Neural Turing Machine — controller plus content- and location-based differentiable memory access
+- Attention as associative memory — soft content-addressable lookup
+
+---
+
+## Unit V — Generative and Unsupervised Models
+
+### 29 — Autoencoders
+- Learning without labels — unsupervised representation learning
+- Autoencoder architecture and bottleneck — encoder compression and decoder reconstruction
+- Reconstruction loss — MSE and binary cross-entropy objectives
+- Sparse autoencoder — L1 / KL sparsity penalties on latent activations
+- Denoising autoencoder — reconstructing clean inputs from corrupted versions
+- Applications — dimensionality reduction, anomaly detection, pre-training
+
+### 30 — Variational Autoencoders (VAE)
+- Limitation of standard autoencoders — unstructured latent space cannot be sampled cleanly
+- VAE encoder — parameterising mean $\mu$ and variance $\sigma^2$ of a latent distribution
+- Reparameterisation trick — $z = \mu + \sigma \odot \varepsilon$ enabling gradient flow through sampling
+- VAE loss (ELBO) — reconstruction loss plus KL divergence
+- KL divergence term — regularising latent posteriors toward $\mathcal{N}(0, I)$
+- Generating new samples — sampling $z \sim \mathcal{N}(0, I)$ and decoding
+
+### 31 — Generative Adversarial Networks (GANs)
+- Generative modelling problem — learning to sample from complex data distributions
+- Generator and Discriminator — competing neural networks in a two-player game
+- Minimax objective — value function and alternating training updates
+- Training dynamics — Nash equilibrium intuition and non-saturating generator loss
+- Training instability — mode collapse, discriminator dominance, vanishing gradients
+- Applications — image synthesis, style transfer, data augmentation
+
+---
+
+## Unit VI — Applications and Tools
+
+### 32 — Applications in Computer Vision
+- From classification to dense prediction — semantic vs instance segmentation
+- Fully convolutional networks — replacing FC layers with convolutions for pixel maps
+- U-Net architecture — encoder-decoder with skip connections for precise localisation
+- Object detection pipelines — two-stage (R-CNN family) vs one-stage (YOLO, SSD)
+- Evaluation metrics — IoU and mAP for detection; pixel accuracy and mIoU for segmentation
+
+### 33 — Applications in NLP
+- Text as sequences — tokenisation, subwords, and vocabulary mapping
+- Word embeddings and Word2Vec — skip-gram, CBOW, and distributed semantic spaces
+- Sentiment analysis — sequence classification with RNNs and Transformers
+- Language modelling — next-token prediction and perplexity
+- BERT and GPT — bidirectional encoder pre-training vs autoregressive decoder generation
+
+### 34 — Applications in Healthcare
+- Medical image analysis — X-ray, MRI, and histology classification and segmentation
+- Transfer learning in healthcare — adapting ImageNet models under scarce clinical labels
+- Class imbalance in medical data — rare diseases, weighted losses, and recall-focused metrics
+- Interpretability — saliency maps and Grad-CAM for clinical trust
+- Drug discovery and genomics — sequence and graph models on molecules and DNA/protein sequences
+
+### 35 — Deep Learning Tools: PyTorch, TensorFlow, Keras
+- Why frameworks exist — autograd, GPU/TPU acceleration, modular layers
+- PyTorch — dynamic define-by-run computation graphs and research workflow
+- TensorFlow — static/eager execution (TF2) and production serving
+- Keras — high-level API for rapid prototyping
+- Common workflow and GPU training — `Dataset`/`DataLoader`, device placement, training loops
