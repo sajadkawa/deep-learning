@@ -2,126 +2,122 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 import os
 
-fig, axes = plt.subplots(1, 2, figsize=(12, 7))
+fig, axes = plt.subplots(1, 2, figsize=(13, 9))
 fig.patch.set_facecolor('white')
 
-# ── Colours ───────────────────────────────────────────────────────────────────
-attn_fill   = '#dbeafe';  attn_border  = '#2563eb'
-mattn_fill  = '#fce7f3';  mattn_border = '#9d174d'
-cattn_fill  = '#dcfce7';  cattn_border = '#15803d'
-ffn_fill    = '#fef3c7';  ffn_border   = '#b45309'
-norm_fill   = '#f3f4f6';  norm_border  = '#9ca3af'
-io_fill     = '#f9fafb';  io_border    = '#6b7280'
-arrow_col   = '#9ca3af'
-res_col     = '#374151'
-label_col   = '#111111'
-sub_col     = '#374151'
-dim_col     = '#6b7280'
+ATTN_F = '#dbeafe'; ATTN_B = '#2563eb'
+MATTN_F= '#fce7f3'; MATTN_B= '#9d174d'
+CATTN_F= '#dcfce7'; CATTN_B= '#15803d'
+FFN_F  = '#fef3c7'; FFN_B  = '#b45309'
+NORM_F = '#f3f4f6'; NORM_B = '#9ca3af'
+IO_F   = '#f9fafb'; IO_B   = '#6b7280'
+ARROW  = '#9ca3af'
+RES    = '#374151'
+LABEL  = '#111111'
+DIM    = '#6b7280'
 
-titles = ['Encoder Layer', 'Decoder Layer']
 configs = [
-    # Encoder: bottom to top
+    # Encoder — bottom to top
     [
-        {'label': 'Input + Positional\nEncoding', 'fill': io_fill,   'border': io_border},
-        {'label': 'Multi-Head\nSelf-Attention',   'fill': attn_fill,  'border': attn_border},
-        {'label': 'Add & Norm',                   'fill': norm_fill,  'border': norm_border},
-        {'label': 'Feed-Forward\nNetwork (FFN)',  'fill': ffn_fill,   'border': ffn_border},
-        {'label': 'Add & Norm',                   'fill': norm_fill,  'border': norm_border},
-        {'label': 'Encoder Output',               'fill': io_fill,    'border': io_border},
+        {'label': 'Input +\nPositional Encoding', 'fill': IO_F,    'border': IO_B},
+        {'label': 'Multi-Head\nSelf-Attention',    'fill': ATTN_F,  'border': ATTN_B,
+         'note': 'Q = K = V\n(same sequence)'},
+        {'label': 'Add & Norm',                    'fill': NORM_F,  'border': NORM_B},
+        {'label': 'Feed-Forward\nNetwork',         'fill': FFN_F,   'border': FFN_B},
+        {'label': 'Add & Norm',                    'fill': NORM_F,  'border': NORM_B},
+        {'label': 'Encoder Output',                'fill': IO_F,    'border': IO_B,
+         'note': '→ K, V for\ncross-attention'},
     ],
-    # Decoder: bottom to top
+    # Decoder — bottom to top
     [
-        {'label': 'Output (shifted) +\nPositional Encoding', 'fill': io_fill,    'border': io_border},
-        {'label': 'Masked Multi-Head\nSelf-Attention',        'fill': mattn_fill, 'border': mattn_border},
-        {'label': 'Add & Norm',                               'fill': norm_fill,  'border': norm_border},
-        {'label': 'Multi-Head\nCross-Attention',              'fill': cattn_fill, 'border': cattn_border},
-        {'label': 'Add & Norm',                               'fill': norm_fill,  'border': norm_border},
-        {'label': 'Feed-Forward\nNetwork (FFN)',              'fill': ffn_fill,   'border': ffn_border},
-        {'label': 'Add & Norm',                               'fill': norm_fill,  'border': norm_border},
-        {'label': 'Linear + Softmax\n→ Output Logits',        'fill': io_fill,    'border': io_border},
+        {'label': 'Output (shifted) +\nPositional Encoding', 'fill': IO_F,    'border': IO_B},
+        {'label': 'Masked Multi-Head\nSelf-Attention',        'fill': MATTN_F, 'border': MATTN_B,
+         'note': 'masked: cannot\nattend to future'},
+        {'label': 'Add & Norm',                               'fill': NORM_F,  'border': NORM_B},
+        {'label': 'Multi-Head\nCross-Attention',              'fill': CATTN_F, 'border': CATTN_B,
+         'note': 'Q from decoder\nK, V from encoder'},
+        {'label': 'Add & Norm',                               'fill': NORM_F,  'border': NORM_B},
+        {'label': 'Feed-Forward\nNetwork',                    'fill': FFN_F,   'border': FFN_B},
+        {'label': 'Add & Norm',                               'fill': NORM_F,  'border': NORM_B},
+        {'label': 'Linear + Softmax\n→ Output Logits',        'fill': IO_F,    'border': IO_B},
     ],
 ]
+titles = ['Encoder Layer', 'Decoder Layer']
 
-notes = [
-    # Encoder annotations
-    {1: 'Q=K=V from\nsame sequence', 2: 'residual +\nlayer norm'},
-    # Decoder annotations
-    {1: 'masked: cannot\nattend to future', 3: 'Q from decoder\nK,V from encoder', 4: 'residual +\nlayer norm'},
+# Residual pairs: (start_idx, end_idx) — skip connection from layer[start] to layer[end]
+residuals = [
+    [(0, 2), (2, 4)],                    # encoder
+    [(0, 2), (2, 4), (4, 6)],            # decoder
 ]
 
-for ax, title, config, note in zip(axes, titles, configs, notes):
+BW = 3.0
+BH = 0.72
+SP = 1.05   # vertical spacing
+CX = 2.2
+
+for ax, title, config, res_pairs in zip(axes, titles, configs, residuals):
     ax.set_facecolor('white')
     n = len(config)
-    ax.set_xlim(0, 4)
-    ax.set_ylim(-0.3, n * 1.05 + 0.3)
+    ax.set_xlim(0, 4.5)
+    ax.set_ylim(-0.3, n * SP + 0.5)
     ax.axis('off')
 
-    box_w, box_h = 2.8, 0.72
-    cx = 2.0
-    spacing = 1.05
-
+    # Draw boxes bottom to top
     for i, layer in enumerate(config):
-        cy = i * spacing + box_h / 2
-        rect = mpatches.FancyBboxPatch(
-            (cx - box_w/2, cy - box_h/2), box_w, box_h,
+        cy = i * SP + BH/2
+        ax.add_patch(mpatches.FancyBboxPatch(
+            (CX - BW/2, cy - BH/2), BW, BH,
             boxstyle='round,pad=0.06',
             facecolor=layer['fill'], edgecolor=layer['border'],
-            linewidth=1.4, zorder=3
-        )
-        ax.add_patch(rect)
-        ax.text(cx, cy, layer['label'], ha='center', va='center',
-                fontsize=8.5, fontweight='bold', color=label_col, zorder=4)
+            linewidth=1.4, zorder=3))
+        ax.text(CX, cy, layer['label'], ha='center', va='center',
+                fontsize=8.5, fontweight='bold', color=LABEL, zorder=4)
 
-        # Annotation note
-        if i in note:
-            ax.text(cx + box_w/2 + 0.1, cy, note[i],
-                    ha='left', va='center', fontsize=6.8, color=dim_col,
-                    style='italic')
+        # Side note
+        if 'note' in layer:
+            ax.text(CX + BW/2 + 0.12, cy, layer['note'],
+                    ha='left', va='center', fontsize=7, color=DIM, style='italic')
 
         # Arrow to next layer
         if i < n - 1:
-            ax.annotate('', xy=(cx, (i+1)*spacing),
-                        xytext=(cx, cy + box_h/2),
-                        arrowprops=dict(arrowstyle='->', color=arrow_col, lw=1.3))
+            ax.annotate('', xy=(CX, (i+1)*SP),
+                        xytext=(CX, cy + BH/2),
+                        arrowprops=dict(arrowstyle='->', color=ARROW, lw=1.3))
 
-    # Residual connection bracket (encoder: around attn+norm, ffn+norm)
-    # Decoder: around each sub-layer pair
-    if title == 'Encoder Layer':
-        for start, end in [(0, 2), (2, 4)]:
-            y1 = start * spacing + box_h/2
-            y2 = (end) * spacing + box_h/2
-            bx = cx - box_w/2 - 0.25
-            ax.plot([bx, bx], [y1, y2], color=res_col, lw=1.0, zorder=2)
-            ax.annotate('', xy=(cx - box_w/2, y2),
-                        xytext=(bx, y2),
-                        arrowprops=dict(arrowstyle='->', color=res_col, lw=1.0))
-            ax.text(bx - 0.08, (y1 + y2)/2, 'residual', ha='right',
-                    va='center', fontsize=6.5, color=res_col, rotation=90)
+    # Residual connections — left side bracket
+    for (s, e) in res_pairs:
+        y1 = s * SP + BH/2
+        y2 = e * SP + BH/2
+        bx = CX - BW/2 - 0.28
+        ax.plot([bx, bx], [y1, y2], color=RES, lw=1.1, zorder=2)
+        ax.plot([bx, CX - BW/2], [y1, y1], color=RES, lw=1.1, zorder=2)
+        ax.annotate('', xy=(CX - BW/2, y2),
+                    xytext=(bx, y2),
+                    arrowprops=dict(arrowstyle='->', color=RES, lw=1.1))
+        ax.text(bx - 0.06, (y1 + y2)/2, 'residual',
+                ha='right', va='center', fontsize=6.5, color=RES, rotation=90)
 
-    ax.set_title(title, fontsize=11, fontweight='bold', color=label_col, pad=8)
+    ax.set_title(title, fontsize=11, fontweight='bold', color=LABEL, pad=10)
 
-# ── Cross-attention arrow between encoder and decoder ─────────────────────────
-fig.text(0.5, 0.5, '← encoder output\n   (K, V for\n   cross-attention)',
-         ha='center', va='center', fontsize=8, color='#15803d',
-         bbox=dict(facecolor='#dcfce7', edgecolor='#15803d',
-                   boxstyle='round,pad=0.3', linewidth=0.8))
-
-# ── Legend ────────────────────────────────────────────────────────────────────
+# ── Legend below both panels ──────────────────────────────────────────────────
 legend_items = [
-    mpatches.Patch(facecolor=attn_fill,  edgecolor=attn_border,  label='Self-attention (Q=K=V from same sequence)'),
-    mpatches.Patch(facecolor=mattn_fill, edgecolor=mattn_border, label='Masked self-attention (future tokens hidden)'),
-    mpatches.Patch(facecolor=cattn_fill, edgecolor=cattn_border, label='Cross-attention (Q from decoder, K/V from encoder)'),
-    mpatches.Patch(facecolor=ffn_fill,   edgecolor=ffn_border,   label='Feed-forward network (per position)'),
-    mpatches.Patch(facecolor=norm_fill,  edgecolor=norm_border,  label='Add & Norm (residual + layer normalisation)'),
+    mpatches.Patch(facecolor=ATTN_F,  edgecolor=ATTN_B,  label='Self-attention  (Q = K = V, same sequence)'),
+    mpatches.Patch(facecolor=MATTN_F, edgecolor=MATTN_B, label='Masked self-attention  (future tokens hidden)'),
+    mpatches.Patch(facecolor=CATTN_F, edgecolor=CATTN_B, label='Cross-attention  (Q from decoder, K/V from encoder)'),
+    mpatches.Patch(facecolor=FFN_F,   edgecolor=FFN_B,   label='Feed-forward network  (applied per position)'),
+    mpatches.Patch(facecolor=NORM_F,  edgecolor=NORM_B,  label='Add & Norm  (residual connection + layer normalisation)'),
 ]
-fig.legend(handles=legend_items, loc='lower center', ncol=2, fontsize=7.8,
-           framealpha=0.95, edgecolor='#d1d5db', bbox_to_anchor=(0.5, 0.0))
+fig.legend(handles=legend_items, loc='lower center', ncol=2, fontsize=9,
+           framealpha=0.97, edgecolor='#d1d5db',
+           bbox_to_anchor=(0.5, 0.0), bbox_transform=fig.transFigure,
+           borderpad=0.8, labelspacing=0.55)
 
-fig.suptitle('Transformer Architecture — Encoder Layer and Decoder Layer',
-             fontsize=11.5, fontweight='bold', color='#111111', y=1.01)
+fig.suptitle('Transformer Architecture — Encoder and Decoder Layers',
+             fontsize=12, fontweight='bold', color=LABEL, y=0.98)
 
-plt.tight_layout()
+plt.tight_layout(rect=[0, 0.14, 1, 0.96])
+
 out = os.path.join(os.path.dirname(__file__), '..', 'images', 'transformer_architecture.png')
 plt.savefig(out, dpi=150, bbox_inches='tight', facecolor='white', edgecolor='none')
 plt.close()
-print("Saved transformer_architecture.png")
+print('Saved transformer_architecture.png')
