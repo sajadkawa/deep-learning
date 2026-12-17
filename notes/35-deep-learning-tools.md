@@ -1,4 +1,6 @@
-# Note 35 — Deep Learning Tools: PyTorch, TensorFlow, Keras
+# 35 — Deep Learning Tools: PyTorch, TensorFlow, Keras
+
+---
 
 ## Part 1: Why Frameworks Exist
 
@@ -119,7 +121,7 @@ The `@tf.function` decorator traces the function once and compiles it to a stati
 
 ## Part 4: Keras
 
-Keras is a high-level API that runs on top of TensorFlow (and historically on Theano and CNTX). Since TensorFlow 2, Keras is the official high-level interface: `tf.keras`.
+Keras is a high-level API that runs on top of TensorFlow (and historically on Theano and CNTK). Since TensorFlow 2, Keras is the official high-level interface: `tf.keras`.
 
 ### Sequential API
 
@@ -176,6 +178,10 @@ Regardless of framework, the workflow is the same:
 4. **Train** — iterate over batches, forward pass, loss, backward pass, update
 5. **Evaluate** — run on held-out test set, report metrics
 6. **Deploy** — serialise model, serve predictions
+
+The diagram below summarises this shared six-step workflow alongside the core abstractions of PyTorch, TensorFlow, and Keras.
+
+![Deep learning frameworks — common workflow and core abstractions of PyTorch, TensorFlow, and Keras](images/dl_frameworks.png)
 
 ### Saving and Loading Models
 
