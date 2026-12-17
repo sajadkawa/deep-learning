@@ -1,7 +1,10 @@
 # Private working files — never push these
 .amazonq/
+.agents/
+AGENTS.md
 private/
 
 # Jupyter
 .ipynb_checkpoints/
 **/.ipynb_checkpoints/
+notebooks/data/
