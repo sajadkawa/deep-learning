@@ -4,180 +4,146 @@
 
 ## Part 1: The Problem — Topology-Preserving Dimensionality Reduction
 
-High-dimensional data has structure. Inputs that are similar in the original space should be represented as similar in any useful summary of that space. The challenge is to reduce dimensionality while preserving this structure — not just compressing the data, but preserving the relationships between points.
+High-dimensional data has geometric structure: inputs that lie close together in the original space should remain close in any faithful low-dimensional summary. The challenge is to compress high-dimensional data onto a simple $2\text{D}$ map while **preserving neighbourhood relationships**.
 
-**Note 08** introduced competitive learning: a winner-takes-all rule where the neuron closest to an input updates its weights toward that input. Over many examples, neurons converge to cluster centroids. This is useful, but it discards all neighbourhood information. Two neurons that win on similar inputs may end up anywhere in the output layer — there is no guarantee that similar inputs map to nearby neurons.
+**Note 08** introduced competitive learning: a winner-takes-all rule where only the neuron closest to an input updates its weights toward that input. Over many examples, neurons converge to cluster centroids, just like $k$-means. However, competitive learning discards all spatial arrangement among the output neurons — two neurons that win on very similar inputs might sit at opposite ends of the output layer.
 
-The **Self-Organising Map (SOM)**, introduced by Teuvo Kohonen in 1982, extends competitive learning with one additional constraint: **neurons that are close on the map should respond to similar inputs**. The map is not just a set of prototypes — it is a topology-preserving projection of the input space onto a low-dimensional grid.
+The **Self-Organising Map (SOM)**, introduced by Teuvo Kohonen in 1982, extends competitive learning with one crucial rule: **neurons that sit close together on the output grid should learn to represent similar inputs**. The result is a **topology-preserving projection** of the input space onto a low-dimensional grid.
 
-```
-Competitive learning:   input → nearest neuron wins → neuron updates
-                        No constraint on which neurons are near each other
+| Method | Who updates per input | Map structure | Result |
+|---|---|---|---|
+| **Competitive learning** | Winner neuron only | Unordered set of neurons | Cluster prototypes; no spatial order |
+| **Kohonen SOM** | Winner (BMU) + grid neighbours | $1\text{D}$ line or $2\text{D}$ grid | Ordered topographic map preserving input similarity |
 
-SOM:                    input → nearest neuron wins → BMU and neighbours update
-                        Nearby neurons on the map learn similar weight vectors
-                        → topology of input space is preserved in the map
-```
-
-> The SOM does not just cluster data — it organises the clusters. The spatial arrangement of neurons on the map reflects the structure of the input space. Inputs that are close in the original high-dimensional space map to neurons that are close on the 2D grid.
+> The SOM does not just cluster data — it organises the clusters. Inputs that are close in the original high-dimensional space map to neurons that sit close together on the $2\text{D}$ grid.
 
 ---
 
 ## Part 2: SOM Architecture
 
-A SOM has two layers:
+A SOM consists of two layers:
 
-```
-Input layer:    n neurons — one per input feature
-                No weights, no computation — just passes the input vector x ∈ ℝⁿ
+- **Input layer:** $n$ input units carrying the input vector $\mathbf{x} \in \mathbb{R}^n$ directly to the map (no weights or hidden computation in this layer).
+- **Map (output) layer:** $N$ neurons arranged on a $2\text{D}$ lattice (or $1\text{D}$ line). Each map neuron $j$ has:
+  - a fixed **grid coordinate** $\mathbf{r}_j$ (e.g. $(\text{row}, \text{col})$ on the lattice), and
+  - a learnable **weight vector** (prototype) $\mathbf{w}_j \in \mathbb{R}^n$ living in the **same $n$-dimensional space** as the input $\mathbf{x}$.
 
-Map layer:      a grid of N neurons arranged in a 2D lattice (or 1D line)
-                Each neuron j has:
-                  - a position rⱼ on the grid (e.g. (row, col))
-                  - a weight vector wⱼ ∈ ℝⁿ — same dimension as the input
-```
+Every input dimension connects to every map neuron, while **there are no weighted connections between map neurons**. The grid exists solely to define which neurons are neighbours during weight updates.
 
-Every input neuron connects to every map neuron. There are no connections between map neurons — the grid topology is used only to define neighbourhood relationships, not to pass activations.
-
-The diagram below shows a 4×5 map grid receiving a 2D input vector. The BMU is highlighted in red; its immediate neighbours are shown in decreasing intensity.
+The diagram below shows a $4 \times 5$ map grid receiving a $2\text{D}$ input vector: the winning neuron (BMU) is highlighted in red, with its $d = 1$ and $d = 2$ grid neighbours shaded in decreasing intensity.
 
 ![SOM architecture — input vector, 2D map grid, BMU and neighbourhood](images/som_architecture.png)
 
-The weight vector wⱼ of each map neuron acts as a **prototype** — a representative point in the input space. After training, the weight vectors tile the input space, with nearby neurons holding similar weight vectors.
-
-```
-Before training:   weight vectors are random — no organisation
-After training:    weight vectors form a smooth map of the input space
-                   — nearby neurons have similar weight vectors
-                   — the map reflects the topology of the data distribution
-```
+Before training, the weight vectors $\mathbf{w}_j$ are randomly scattered across input space with no spatial order. After training, they unfold smoothly to tile the data manifold so that adjacent grid neurons hold similar prototype vectors.
 
 ---
 
 ## Part 3: Winner-Takes-All — The Best Matching Unit
 
-For each input x, the **Best Matching Unit (BMU)** is the map neuron whose weight vector is closest to x:
+When an input $\mathbf{x} \in \mathbb{R}^n$ arrives, the SOM finds the **Best Matching Unit (BMU)** — the map neuron whose prototype $\mathbf{w}_j$ is closest to $\mathbf{x}$ in **input space**:
 
-$$j^* = \underset{j}{\arg\min} \; \|\mathbf{x} - \mathbf{w}_j\|$$
+$$j^* = \underset{j}{\arg\min} \; \|\mathbf{x} - \mathbf{w}_j\|_2$$
 
-The distance is Euclidean. The BMU is the neuron that best represents the current input — the one whose prototype is most similar to x.
+The comparison uses Euclidean distance in $\mathbb{R}^n$. The BMU is the single prototype that best matches the current input.
 
-### Worked Example
+### Worked Example — Finding the BMU
 
-A 1D map of 3 neurons (j=1, j=2, j=3) with 2D weight vectors. Input x = (0.7, 0.4).
+Consider a $1\text{D}$ map of $3$ neurons ($j = 1, 2, 3$) with $2\text{D}$ weight vectors, and input $\mathbf{x} = (0.7, 0.4)$:
 
-```
-w₁ = (0.2, 0.8)
-w₂ = (0.6, 0.3)
-w₃ = (0.9, 0.1)
+$$\mathbf{w}_1 = (0.2, 0.8), \qquad \mathbf{w}_2 = (0.6, 0.3), \qquad \mathbf{w}_3 = (0.9, 0.1)$$
 
-‖x − w₁‖ = √((0.7−0.2)² + (0.4−0.8)²) = √(0.25 + 0.16) = √0.41 = 0.6403
-‖x − w₂‖ = √((0.7−0.6)² + (0.4−0.3)²) = √(0.01 + 0.01) = √0.02 = 0.1414
-‖x − w₃‖ = √((0.7−0.9)² + (0.4−0.1)²) = √(0.04 + 0.09) = √0.13 = 0.3606
-```
+Compute the Euclidean distance from $\mathbf{x}$ to each neuron:
 
-Neuron j=2 is closest — it is the BMU for this input.
+$$\|\mathbf{x} - \mathbf{w}_1\|_2 = \sqrt{(0.7 - 0.2)^2 + (0.4 - 0.8)^2} = \sqrt{0.25 + 0.16} = \sqrt{0.41} = 0.6403$$
+
+$$\|\mathbf{x} - \mathbf{w}_2\|_2 = \sqrt{(0.7 - 0.6)^2 + (0.4 - 0.3)^2} = \sqrt{0.01 + 0.01} = \sqrt{0.02} = 0.1414$$
+
+$$\|\mathbf{x} - \mathbf{w}_3\|_2 = \sqrt{(0.7 - 0.9)^2 + (0.4 - 0.1)^2} = \sqrt{0.04 + 0.09} = \sqrt{0.13} = 0.3606$$
+
+Neuron $j^* = 2$ has the smallest distance ($0.1414$), so it is the BMU for this input.
 
 ---
 
 ## Part 4: Neighbourhood Function and Weight Update
 
-Competitive learning updates only the BMU. The SOM updates the BMU **and its neighbours**, with the update magnitude decreasing with distance from the BMU on the map grid.
+Unlike plain competitive learning (**Note 08**), which updates only the winner, the SOM updates **both the BMU and its grid neighbours**, pulling them toward $\mathbf{x}$ in proportion to how close they sit to $j^*$ on the map.
 
-### Neighbourhood Function
+> Be careful not to confuse the two distances in a SOM: **input-space distance** $\|\mathbf{x} - \mathbf{w}_j\|_2$ chooses the BMU $j^*$, whereas **map-grid distance** $d(j, j^*) = \|\mathbf{r}_j - \mathbf{r}_{j^*}\|$ determines the neighbourhood strength $h(j, j^*)$.
 
-The **Gaussian neighbourhood function** h(j, j*) gives the update strength for neuron j when the BMU is j*:
+### Gaussian Neighbourhood Function
 
-$$h(j, j^*) = \exp\!\left(\frac{-d(j,j^*)^2}{2\sigma^2}\right)$$
+The **Gaussian neighbourhood function** $h(j, j^*)$ assigns an update weight to every neuron $j$ based on its grid distance $d(j, j^*)$ from the BMU $j^*$:
 
-Where $d(j, j^*)$ is the grid distance between neuron $j$ and the BMU $j^*$, and $\sigma$ is the neighbourhood radius.
+$$h(j, j^*) = \exp\!\left(-\frac{d(j, j^*)^2}{2\sigma^2}\right)$$
 
-```
-j = j*:   d = 0  →  h = exp(0) = 1.0        ← BMU gets full update
-d = 1:              h = exp(−1/2σ²)          ← immediate neighbours
-d = 2:              h = exp(−4/2σ²)          ← further neighbours
-d → ∞:              h → 0                    ← distant neurons unaffected
-```
+where $\sigma > 0$ is the neighbourhood radius:
 
-The plot below shows h(d) as a function of grid distance for two values of σ — wide during the ordering phase and narrow during the convergence phase.
+- At the BMU ($d = 0$): $h(j^*, j^*) = \exp(0) = 1.0$ (full update).
+- At nearby grid steps ($d = 1, 2$): $h$ falls smoothly as a Gaussian bell curve.
+- Far away ($d \gg \sigma$): $h \to 0$ (distant neurons stay practically unchanged).
+
+The plot below shows $h(d)$ as a function of grid distance for two radii $\sigma$: wide during early ordering and narrow during late convergence.
 
 ![Neighbourhood function — Gaussian h(d) vs grid distance at two values of σ](images/som_neighbourhood.png)
 
 ### Weight Update Rule
 
-For each input x, after finding the BMU j*, update every neuron j:
+After finding the BMU $j^*$ for input $\mathbf{x}$, every neuron $j$ updates its prototype vector by:
 
-$$\Delta \mathbf{w}_j = \eta \cdot h(j, j^*) \cdot (\mathbf{x} - \mathbf{w}_j)$$
+$$\Delta \mathbf{w}_j = \eta \cdot h(j, j^*) \cdot (\mathbf{x} - \mathbf{w}_j), \qquad \mathbf{w}_j \leftarrow \mathbf{w}_j + \Delta \mathbf{w}_j$$
 
-$$\mathbf{w}_j \leftarrow \mathbf{w}_j + \Delta \mathbf{w}_j$$
+where $\eta$ is the learning rate. Every neuron moves along the vector $(\mathbf{x} - \mathbf{w}_j)$ toward the input, with the BMU moving most and neighbours moving proportionally less.
 
-Where $\eta$ is the learning rate. The update moves $\mathbf{w}_j$ toward $\mathbf{x}$, scaled by both $\eta$ and $h(j, j^*)$. The BMU moves the most; neurons far from the BMU move very little or not at all.
+### Worked Example — Weight Update
 
-### Worked Example
+Continuing from Part 3 with BMU $j^* = 2$, $\sigma = 1.5$, $\eta = 0.5$, and $1\text{D}$ grid distances $d(1, 2) = 1$, $d(2, 2) = 0$, $d(3, 2) = 1$:
 
-Continuing from Part 3. BMU is j=2. σ = 1.5, η = 0.5. Grid distances: d(1,2)=1, d(2,2)=0, d(3,2)=1.
+**1. Neighbourhood strengths ($2\sigma^2 = 2 \times 1.5^2 = 4.5$):**
 
-**Neighbourhood strengths:**
+$$h(1, 2) = \exp\!\left(-\frac{1^2}{4.5}\right) = \exp(-0.2222) = 0.8007$$
 
-$$h(1, 2) = \exp\!\left(\frac{-1^2}{2 \times 1.5^2}\right) = \exp(-1/4.5) = \exp(-0.2222) = 0.8007$$
+$$h(2, 2) = \exp(0) = 1.0000$$
 
-$$h(2, 2) = \exp\!\left(\frac{-0^2}{2 \times 1.5^2}\right) = \exp(0) = 1.0000$$
+$$h(3, 2) = \exp\!\left(-\frac{1^2}{4.5}\right) = \exp(-0.2222) = 0.8007$$
 
-$$h(3, 2) = \exp\!\left(\frac{-1^2}{2 \times 1.5^2}\right) = \exp(-0.2222) = 0.8007$$
+**2. Weight updates for $\mathbf{x} = (0.7, 0.4)$:**
 
-**Weight updates** (x = (0.7, 0.4)):
+$$\Delta \mathbf{w}_1 = 0.5 \times 0.8007 \times \big((0.7, 0.4) - (0.2, 0.8)\big) = 0.40035 \times (0.5, -0.4) = (0.2002,\ -0.1601)$$
 
-$$\Delta \mathbf{w}_1 = 0.5 \times 0.8007 \times ((0.7, 0.4) - (0.2, 0.8)) = 0.5 \times 0.8007 \times (0.5, -0.4) = (0.2002, -0.1601)$$
+$$\mathbf{w}_1^{\text{new}} = (0.2 + 0.2002,\ 0.8 - 0.1601) = (0.4002,\ 0.6399)$$
 
-$$\mathbf{w}_1 \leftarrow (0.2 + 0.2002,\ 0.8 - 0.1601) = (0.4002,\ 0.6399)$$
+$$\Delta \mathbf{w}_2 = 0.5 \times 1.0000 \times \big((0.7, 0.4) - (0.6, 0.3)\big) = 0.5 \times (0.1, 0.1) = (0.0500,\ 0.0500)$$
 
-$$\Delta \mathbf{w}_2 = 0.5 \times 1.0000 \times ((0.7, 0.4) - (0.6, 0.3)) = 0.5 \times 1.0000 \times (0.1, 0.1) = (0.0500,\ 0.0500)$$
+$$\mathbf{w}_2^{\text{new}} = (0.6 + 0.0500,\ 0.3 + 0.0500) = (0.6500,\ 0.3500)$$
 
-$$\mathbf{w}_2 \leftarrow (0.6 + 0.0500,\ 0.3 + 0.0500) = (0.6500,\ 0.3500)$$
+$$\Delta \mathbf{w}_3 = 0.5 \times 0.8007 \times \big((0.7, 0.4) - (0.9, 0.1)\big) = 0.40035 \times (-0.2, 0.3) = (-0.0801,\ 0.1201)$$
 
-$$\Delta \mathbf{w}_3 = 0.5 \times 0.8007 \times ((0.7, 0.4) - (0.9, 0.1)) = 0.5 \times 0.8007 \times (-0.2, 0.3) = (-0.0801,\ 0.1201)$$
+$$\mathbf{w}_3^{\text{new}} = (0.9 - 0.0801,\ 0.1 + 0.1201) = (0.8199,\ 0.2201)$$
 
-$$\mathbf{w}_3 \leftarrow (0.9 - 0.0801,\ 0.1 + 0.1201) = (0.8199,\ 0.2201)$$
-
-All three neurons moved toward x = (0.7, 0.4). The BMU (j=2) moved the most. Neurons j=1 and j=3 moved less, scaled by h = 0.8007. After many such updates, the weight vectors will organise so that j=1, j=2, j=3 represent a smooth progression across the input space.
+All three neurons shift toward $\mathbf{x} = (0.7, 0.4)$: the BMU $j=2$ takes the full step $\eta = 0.5$, while immediate neighbours $j=1, 3$ take $80.07\%$ of that step, keeping adjacent grid prototypes coherent.
 
 ---
 
 ## Part 5: Learning Rate and Neighbourhood Decay
 
-A fixed η and σ throughout training produces poor results. Large σ is needed early to allow global reorganisation — neurons can move far from their initial positions to find their correct place in the map. Large η is needed to make this reorganisation fast. But large σ and η late in training prevent fine-grained convergence — the map never settles.
+Keeping $\eta$ and $\sigma$ fixed throughout training causes failure at one end or the other: large $\sigma$ and $\eta$ are needed early so a tangled random map can unfold globally, whereas small $\sigma$ and $\eta$ are needed later so individual neurons settle onto fine-grained data prototypes.
 
-The solution is to decay both parameters over time.
+### Exponential Decay Schedule
 
-### Exponential Decay
+Both $\eta(t)$ and $\sigma(t)$ therefore decay smoothly over $T$ total training steps:
 
-Both $\eta$ and $\sigma$ decay exponentially from their initial values to their final values over $T$ total training steps:
+$$\eta(t) = \eta_0 \exp\!\left(-\frac{t}{\tau_\eta}\right), \qquad \sigma(t) = \sigma_0 \exp\!\left(-\frac{t}{\tau_\sigma}\right)$$
 
-$$\eta(t) = \eta_0 \cdot \exp\!\left(-\frac{t}{\tau_\eta}\right)$$
+where $\tau_\eta$ and $\tau_\sigma$ are decay time constants (commonly $\tau_\sigma = T / \ln(\sigma_0)$ so that $\sigma$ shrinks from $\sigma_0$ down to roughly $1$ grid unit by the end of training).
 
-$$\sigma(t) = \sigma_0 \cdot \exp\!\left(-\frac{t}{\tau_\sigma}\right)$$
+### The Two Phases of SOM Training
 
-Where $t$ is the current training step, and $\tau_\eta$, $\tau_\sigma$ are time constants controlling the decay rate. A common choice is $\tau = T / \log(\sigma_0)$ for $\sigma$, so that $\sigma$ decays to approximately 1 by the end of training.
+| Phase | Timing | Parameter scale | Effect on the map |
+|---|---|---|---|
+| **Ordering phase** | Early steps | Large $\eta$ ($0.5$–$1.0$), large $\sigma$ (most of grid) | Broad regions move together; global topology unfolds and untangles |
+| **Convergence phase** | Late steps | Small $\eta$ ($0.01$–$0.05$), small $\sigma$ (immediate neighbours) | Local fine-tuning; prototypes settle onto precise cluster centroids |
 
-### The Two Phases
-
-```
-Ordering phase (early training):
-  η large (e.g. 0.5–1.0),  σ large (covers most of the map)
-  → BMU and most of the map update together
-  → global topology forms — the map unfolds and organises
-  → neurons find their approximate correct region
-
-Convergence phase (late training):
-  η small (e.g. 0.01–0.05),  σ small (covers only immediate neighbours)
-  → only the BMU and its closest neighbours update
-  → fine-grained tuning — weight vectors converge to precise prototypes
-  → map stabilises
-```
-
-Both phases are necessary. Without the ordering phase, the map may never unfold — neurons stay tangled in their initial random configuration. Without the convergence phase, the map never settles to stable prototypes.
-
-> The ordering phase gives the map its global structure. The convergence phase gives it precision. Skipping either produces a map that is either tangled or imprecise.
+> The ordering phase establishes global structure; the convergence phase supplies local precision. Skipping ordering leaves the map twisted; keeping $\sigma$ too large prevents fine convergence.
 
 ---
 
@@ -185,59 +151,30 @@ Both phases are necessary. Without the ordering phase, the map may never unfold 
 
 ### Topographic Map of the Input Space
 
-After training, the SOM is a **topographic map** — a 2D projection of the input space that preserves topology. Inputs that are close in the original high-dimensional space map to neurons that are close on the 2D grid.
-
-```
-Input space:   high-dimensional, complex structure
-Map grid:      2D, simple — but topology is preserved
-```
-
-The key property: if $\mathbf{x}_1 \approx \mathbf{x}_2$ in input space, then $j^*(\mathbf{x}_1) \approx j^*(\mathbf{x}_2)$ on the map.
-
-This is the key property that distinguishes the SOM from k-means or competitive learning. K-means assigns inputs to clusters but the cluster labels are arbitrary — cluster 3 is not necessarily near cluster 4. In a SOM, the spatial arrangement of neurons is meaningful.
+After training, the SOM forms a **topographic map**: if two inputs are close in the original high-dimensional space ($\mathbf{x}_1 \approx \mathbf{x}_2$), their BMUs sit close together on the $2\text{D}$ grid ($j^*(\mathbf{x}_1) \approx j^*(\mathbf{x}_2)$). Unlike $k$-means — where cluster IDs $3$ and $4$ carry no geometric meaning — spatial proximity on a SOM grid directly encodes similarity in input space.
 
 ### The U-Matrix
 
-The **U-matrix** (Unified Distance Matrix) visualises the distances between adjacent neuron weight vectors on the map:
+The **Unified Distance Matrix (U-matrix)** visualises cluster boundaries on a trained SOM by averaging the input-space distance between each neuron $j$ and its immediate grid neighbours $N(j)$:
 
-$$U(j) = \text{average of } \|\mathbf{w}_j - \mathbf{w}_k\| \text{ for all immediate neighbours } k \text{ of } j$$
+$$U(j) = \frac{1}{|N(j)|} \sum_{k \in N(j)} \|\mathbf{w}_j - \mathbf{w}_k\|_2$$
 
-High U-matrix values between two neurons indicate a large gap in weight space — a cluster boundary. Low values indicate a smooth transition — neurons in the same cluster.
-
-```
-U-matrix interpretation:
-  Dark regions (high distance):   cluster boundaries
-  Light regions (low distance):   within-cluster areas
-```
-
-The U-matrix turns the SOM into a visualisation tool: the map shows not just where inputs land, but where the natural boundaries between groups are.
+- **Low $U(j)$ (light regions):** neighbouring neurons hold nearly identical prototypes — e.g. $\mathbf{w}_A = (0.20, 0.20)$ and $\mathbf{w}_B = (0.25, 0.20)$ give $\|\mathbf{w}_A - \mathbf{w}_B\|_2 = 0.05$, indicating both sit inside the same dense cluster.
+- **High $U(j)$ (dark ridges):** neighbouring neurons jump across an empty gap in data space — e.g. $\mathbf{w}_B = (0.25, 0.20)$ and $\mathbf{w}_C = (0.85, 0.80)$ give $\|\mathbf{w}_B - \mathbf{w}_C\|_2 \approx 0.85$, revealing a natural cluster boundary.
 
 ### Practical Uses
 
-```
-Visualisation:           project high-dimensional data onto a 2D map
-                         — see structure that is invisible in the original space
-
-Clustering:              neurons that win on similar inputs form regions
-                         — U-matrix reveals the boundaries
-
-Dimensionality reduction: use the BMU index as a low-dimensional representation
-                          — preserves topology unlike PCA (which preserves variance)
-
-Anomaly detection:        inputs that activate neurons far from their usual region
-                          — or that produce high reconstruction error — are anomalies
-```
+- **High-dimensional visualisation:** project complex datasets onto a $2\text{D}$ grid where colour/U-matrix shading reveals clusters invisible in raw coordinates.
+- **Unsupervised clustering:** group inputs by BMU region and locate boundaries automatically via the U-matrix.
+- **Topology-preserving dimensionality reduction:** map inputs to $2\text{D}$ grid coordinates $\mathbf{r}_{j^*}$ (preserving neighbourhood structure rather than linear variance as in PCA).
+- **Anomaly detection:** flag inputs whose distance $\|\mathbf{x} - \mathbf{w}_{j^*}\|_2$ (quantisation error) exceeds normal thresholds.
 
 ---
 
 ## Summary
 
-Key takeaways:
-
-- The SOM extends competitive learning with a topology-preserving constraint — nearby neurons on the map learn to respond to similar inputs, so the map reflects the structure of the input space
-- Each map neuron has a weight vector (prototype) of the same dimension as the input; the BMU is the neuron whose weight vector is closest to the current input: $j^* = \underset{j}{\arg\min} \; \|\mathbf{x} - \mathbf{w}_j\|$
-- The Gaussian neighbourhood function $h(j, j^*) = \exp(-d^2 / 2\sigma^2)$ scales the update for each neuron by its grid distance from the BMU — the BMU gets a full update, neighbours get partial updates, distant neurons are unaffected
-- The weight update rule $\Delta \mathbf{w}_j = \eta \cdot h(j, j^*) \cdot (\mathbf{x} - \mathbf{w}_j)$ moves every neuron toward the input, scaled by neighbourhood strength
-- Both $\eta$ and $\sigma$ decay exponentially over training — the ordering phase (large $\eta$, large $\sigma$) establishes global topology; the convergence phase (small $\eta$, small $\sigma$) refines local precision
-- A trained SOM is a topographic map: inputs close in the original space map to neurons close on the grid — topology is preserved, unlike k-means where cluster labels are arbitrary
-- The U-matrix visualises distances between adjacent neuron weight vectors — high values mark cluster boundaries, low values mark within-cluster regions
+- A Self-Organising Map (SOM) extends competitive learning (**Note 08**) by updating both the winning neuron and its grid neighbours so nearby map units represent similar inputs
+- Input-space Euclidean distance $\|\mathbf{x} - \mathbf{w}_j\|_2$ selects the Best Matching Unit $j^*$, while map-grid distance $d(j, j^*)$ governs neighbourhood update strength
+- The Gaussian neighbourhood function $h(j, j^*) = \exp(-d(j, j^*)^2 / 2\sigma^2)$ scales the update $\Delta \mathbf{w}_j = \eta \cdot h(j, j^*) \cdot (\mathbf{x} - \mathbf{w}_j)$ smoothly across the grid
+- Decaying $\eta(t)$ and $\sigma(t)$ splits training into an early **ordering phase** (global untangling) and a late **convergence phase** (fine prototype tuning)
+- A trained SOM forms a $2\text{D}$ topographic map of high-dimensional data, and its **U-matrix** reveals cluster boundaries wherever adjacent grid prototypes lie far apart in input space
