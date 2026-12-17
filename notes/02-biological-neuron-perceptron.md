@@ -264,7 +264,7 @@ For now, we use the step function to understand the perceptron fully.
 
 ---
 
-## Part 5: Forward Pass — How a Perceptron Computes
+## Part 4: Forward Pass — How a Perceptron Computes
 
 Given inputs, weights, and bias — the perceptron computes a prediction in two steps:
 
@@ -297,7 +297,7 @@ z = 0
 
 ---
 
-## Part 6: Perceptron Learning Rule
+## Part 5: Perceptron Learning Rule
 
 The perceptron learns by adjusting weights when it makes a wrong prediction.
 
@@ -331,7 +331,7 @@ Prediction too high →  e = -1 →  weights decrease (push output down)
 
 ---
 
-## Part 7: Full Training Example — OR Function
+## Part 6: Full Training Example — OR Function
 
 ### OR Truth Table
 
@@ -496,7 +496,7 @@ The diagram below shows the four OR points and the learned decision boundary x�
 
 ---
 
-## Part 8: Why XOR Fails — The Limitation of a Single Perceptron
+## Part 7: Why XOR Fails — The Limitation of a Single Perceptron
 
 ### XOR Truth Table
 
