@@ -563,25 +563,21 @@ This reuse compounds across layers. In a network with L layers and n neurons per
 
 ## Summary
 
-```
-CHARACTERISTIC         SINGLE PERCEPTRON             MULTILAYER PERCEPTRON (MLP)
-─────────────────────  ────────────────────────────  ───────────────────────────────
-Layer Architecture     1 Layer (output only)         2+ Layers (1+ hidden, 1 output)
-Decision Boundary      Single flat hyperplane        Complex non-convex, closed regions
-Linearity Collapse     Single layer — no collapse     Overcome by non-linear activations
-XOR Capability         Cannot solve (linear only)    Solves XOR (folds feature space)
-Representation Power   Linearly separable functions  Universal approximator (Cybenko, 1989)
-Parameter Learning     Perceptron Learning Rule      Backpropagation + Gradient Descent
-Activation Function    Heaviside Step function       Smooth differentiable (ReLU, Sigmoid)
-```
+| Characteristic | Single Perceptron | Multilayer Perceptron (MLP) |
+|---|---|---|
+| Layer Architecture | 1 Layer (output only) | 2+ Layers (1+ hidden, 1 output) |
+| Decision Boundary | Single flat hyperplane | Complex non-convex, closed regions |
+| Linearity Collapse | Single layer — no collapse | Overcome by non-linear activations |
+| XOR Capability | Cannot solve (linear only) | Solves XOR (folds feature space) |
+| Representation Power | Linearly separable functions | Universal approximator (Cybenko, 1989) |
+| Parameter Learning | Perceptron Learning Rule | Backpropagation + Gradient Descent |
+| Activation Function | Heaviside Step function | Smooth differentiable (ReLU, Sigmoid) |
 
-*(Note: Layer counts include computational layers only — the input vector x is not counted as a layer).*
+*(Note: Layer counts include computational layers only — the input vector $x$ is not counted as a layer).*
 
-### Key Takeaways
-
-1. **Why Layers:** A single neuron computes one linear boundary. By stacking neurons in a hidden layer and combining them in an output layer, networks construct closed and arbitrary decision regions.
-2. **Non-Linear Activations:** As established in **Note 02**, non-linear activation functions between layers are essential to prevent the network from collapsing into an equivalent single linear model.
-3. **Representation Warping:** The hidden layer solves non-linear tasks (like XOR) by transforming the coordinate space such that the data becomes linearly separable by the time it reaches the output neuron.
-4. **Universal Approximation:** A network with a single hidden layer can approximate any continuous function to arbitrary precision, but may require exponential width. Deep networks achieve equal or greater expressive power with exponentially fewer parameters through hierarchical feature reuse.
-5. **The Training Hurdle:** The Perceptron Learning Rule cannot train hidden layers due to the credit assignment problem. Training deep networks requires smooth activations (**Note 04**), differentiable loss functions (**Note 05**), and backpropagation via the chain rule (**Note 06**).
+- **Why layers:** A single neuron computes one linear boundary; stacking neurons in a hidden layer and combining them in an output layer constructs closed and arbitrary decision regions.
+- **Non-linear activations:** As established in **Note 02**, non-linear activation functions between layers are essential to prevent the network from collapsing into an equivalent single linear model.
+- **Representation warping:** The hidden layer solves non-linear tasks (like XOR) by transforming the coordinate space so the data becomes linearly separable at the output neuron.
+- **Universal approximation vs. depth:** A single hidden layer can approximate any continuous function to arbitrary precision but may require exponential width, whereas deep networks achieve equal or greater expressive power with exponentially fewer parameters via hierarchical feature reuse.
+- **The training hurdle:** The Perceptron Learning Rule cannot train hidden layers due to the credit assignment problem; training deep networks requires smooth activations (**Note 04**), differentiable loss functions (**Note 05**), and backpropagation via the chain rule (**Note 06**).
 
