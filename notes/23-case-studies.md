@@ -140,7 +140,7 @@ Centre format (normalised):
 
 The network predicts bounding box coordinates as continuous values — this is a regression problem, not a classification problem. The loss for box coordinates is typically smooth L1 loss (also called Huber loss):
 
-$$\text{smooth\_L1}(x) = \begin{cases} 0.5x^2 & \text{if } |x| < 1 \\ |x| - 0.5 & \text{otherwise} \end{cases}$$
+$$\text{smooth L1}(x) = \begin{cases} 0.5x^2 & \text{if } |x| < 1 \\ |x| - 0.5 & \text{otherwise} \end{cases}$$
 
 Smooth L1 is less sensitive to outliers than MSE — a single badly predicted box does not dominate the gradient.
 

@@ -4,7 +4,7 @@
 
 ## Part 1: The Loss Surface
 
-Note 05 ended with the idea that the loss function defines a surface in parameter space. This note begins there.
+**Note 05** ended with the idea that the loss function defines a surface in parameter space. This note begins there.
 
 A neural network with P parameters defines a point in a P-dimensional space. Every possible combination of weight values is a point in that space. The loss function assigns a scalar value — the prediction error — to every such point. Together, these form the **loss surface** (also called the **loss landscape**).
 
@@ -211,7 +211,7 @@ In practice, **mini-batch gradient descent is the standard**. When people say "S
 
 ### The Problem
 
-Note 03 identified the credit assignment problem: how do we compute ∂L/∂w for a hidden weight that has no direct connection to the output? Gradient descent requires this derivative for every weight in the network — a network with millions of weights needs millions of partial derivatives computed at every training step.
+**Note 03** identified the credit assignment problem: how do we compute ∂L/∂w for a hidden weight that has no direct connection to the output? Gradient descent requires this derivative for every weight in the network — a network with millions of weights needs millions of partial derivatives computed at every training step.
 
 Computing each derivative independently — by perturbing each weight slightly and measuring the change in loss — would require millions of forward passes per update. This is computationally infeasible.
 

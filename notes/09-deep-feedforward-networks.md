@@ -4,7 +4,7 @@
 
 ## Part 1: What Makes a Network Deep?
 
-Note 03 established that a 2-layer MLP can solve problems a single perceptron cannot. It introduced the forward pass, the universal approximation theorem, and the argument that depth is more efficient than width. But it never asked the question precisely: what does "deep" actually mean, and what does the architecture of a deep network look like in full generality?
+**Note 03** established that a 2-layer MLP can solve problems a single perceptron cannot. It introduced the forward pass, the universal approximation theorem, and the argument that depth is more efficient than width. But it never asked the question precisely: what does "deep" actually mean, and what does the architecture of a deep network look like in full generality?
 
 That is the subject of this note.
 
@@ -72,7 +72,7 @@ No human specified these levels. The network discovers them because they are the
 
 ## Part 2: The General L-Layer Feedforward Network
 
-Note 03 worked through a 2-layer network in detail. Here we generalise to L layers — the pattern that every deep network follows.
+**Note 03** worked through a 2-layer network in detail. Here we generalise to L layers — the pattern that every deep network follows.
 
 ### Notation
 
@@ -258,7 +258,7 @@ No layer can be evaluated before the layer before it. No layer needs to wait for
 
 ## Part 5: Depth vs Width — The Efficiency Argument
 
-Note 03 introduced the universal approximation theorem and the reuse argument. Here we make the efficiency argument precise.
+**Note 03** introduced the universal approximation theorem and the reuse argument. Here we make the efficiency argument precise.
 
 ### The UAT Revisited
 
@@ -290,7 +290,7 @@ Same number of neurons. 250× more representational power from depth. This is no
 
 ### Why Depth Works — The Reuse Argument
 
-Note 03 introduced the reuse argument with the digit example. Here is the precise version.
+**Note 03** introduced the reuse argument with the digit example. Here is the precise version.
 
 In a shallow network, every output neuron must learn its features from scratch — directly from the raw input. There is no sharing of intermediate computations.
 

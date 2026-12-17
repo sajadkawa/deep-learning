@@ -365,6 +365,10 @@ model.eval()    ← dropout disabled, full network used
 
 Forgetting to call `model.eval()` at inference means the model is still randomly dropping neurons, producing different outputs on every forward pass and degrading performance.
 
+The diagram below contrasts dropout during training (random neurons zeroed out) with inference (all neurons active).
+
+![Dropout — training mode vs inference mode](images/dropout_train_inference.png)
+
 ### Early Stopping
 
 Early stopping monitors validation loss during training and stops when it begins to increase — before the model overfits.

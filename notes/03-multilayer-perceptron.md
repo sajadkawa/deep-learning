@@ -4,7 +4,7 @@
 
 ## Part 1: From XOR Failure to the Solution
 
-Note 02 ended with an algebraic and geometric proof: no single straight line can separate the XOR function. A single perceptron is fundamentally constrained to linear decision boundaries:
+**Note 02** ended with an algebraic and geometric proof: no single straight line can separate the XOR function. A single perceptron is fundamentally constrained to linear decision boundaries:
 
 $$\hat{y} = f(w_1 x_1 + w_2 x_2 + b)$$
 
@@ -209,7 +209,7 @@ In deeper networks, this exact two-step pattern repeats layer by layer: each lay
 ### Worked Numerical Example: Solving XOR
 
 To demonstrate the forward pass end-to-end, we evaluate a 2-2-1 MLP on all four XOR inputs. 
-For clarity of arithmetic, we use the **Heaviside step activation** (`f(z) = 1` if `z ≥ 0`, else `0`). (Continuous activations like Sigmoid and ReLU are covered in full in Note 04).
+For clarity of arithmetic, we use the **Heaviside step activation** (`f(z) = 1` if `z ≥ 0`, else `0`). (Continuous activations like Sigmoid and ReLU are covered in full in **Note 04**).
 
 **Pre-set Network Parameters:**
 * Hidden neuron h₁ (learns OR boundary): `w₁ = [1, 1],  b₁ = -0.5`
@@ -346,7 +346,7 @@ In real-world deep learning, we cannot hand-craft millions of weights. They must
 
 ### Why the Perceptron Learning Rule Fails on MLPs
 
-Recall the Perceptron Learning Rule from Note 02:
+Recall the Perceptron Learning Rule from **Note 02**:
 
 $$w_i \leftarrow w_i + \eta \cdot (y - \hat{y}) \cdot x_i$$
 
@@ -580,8 +580,8 @@ Activation Function    Heaviside Step function       Smooth differentiable (ReLU
 ### Key Takeaways
 
 1. **Why Layers:** A single neuron computes one linear boundary. By stacking neurons in a hidden layer and combining them in an output layer, networks construct closed and arbitrary decision regions.
-2. **Non-Linear Activations:** As established in Note 02, non-linear activation functions between layers are essential to prevent the network from collapsing into an equivalent single linear model.
+2. **Non-Linear Activations:** As established in **Note 02**, non-linear activation functions between layers are essential to prevent the network from collapsing into an equivalent single linear model.
 3. **Representation Warping:** The hidden layer solves non-linear tasks (like XOR) by transforming the coordinate space such that the data becomes linearly separable by the time it reaches the output neuron.
 4. **Universal Approximation:** A network with a single hidden layer can approximate any continuous function to arbitrary precision, but may require exponential width. Deep networks achieve equal or greater expressive power with exponentially fewer parameters through hierarchical feature reuse.
-5. **The Training Hurdle:** The Perceptron Learning Rule cannot train hidden layers due to the credit assignment problem. Training deep networks requires smooth activations (Note 04), differentiable loss functions (Note 05), and backpropagation via the chain rule (Note 06).
+5. **The Training Hurdle:** The Perceptron Learning Rule cannot train hidden layers due to the credit assignment problem. Training deep networks requires smooth activations (**Note 04**), differentiable loss functions (**Note 05**), and backpropagation via the chain rule (**Note 06**).
 

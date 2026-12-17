@@ -31,7 +31,7 @@ Three properties are required of any activation function used in training:
 
 Training a network means computing ∂L/∂w for every weight via the chain rule — layer by layer, backwards from the output. Each layer contributes its activation derivative f'(z) as a multiplicative factor in that chain.
 
-The perceptron (Note 02) used the Heaviside step function:
+The perceptron (**Note 02**) used the Heaviside step function:
 
 ```
 f(z) = 1  if z ≥ 0

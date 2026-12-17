@@ -281,4 +281,4 @@ Key takeaways:
 - Xavier initialization sets $\text{Var}(w) = \dfrac{2}{n_{l-1} + n_l}$ — a compromise between preserving variance in the forward and backward pass. Designed for tanh and sigmoid
 - He initialization sets $\text{Var}(w) = \dfrac{2}{n_{l-1}}$ — accounts for ReLU zeroing half its inputs, which halves the second moment $\mathbb{E}[a^2]$ at each layer; doubling the weight variance compensates. The standard choice for ReLU networks
 - Bad initialization is a root cause of vanishing and exploding gradients, compounding the effect of activation function choice. Both axes multiply through the chain rule
-- Batch normalization (Note 11) reduces sensitivity to initialization but does not eliminate the need for it
+- Batch normalization (**Note 11**) reduces sensitivity to initialization but does not eliminate the need for it

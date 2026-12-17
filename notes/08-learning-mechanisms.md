@@ -165,7 +165,7 @@ Both algorithms partition the input space into Voronoi regions and converge to s
 
 Hard winner-takes-all can be unstable — some neurons may never win and remain unused (the **dead neuron problem**, analogous to dying ReLU). Soft competition addresses this by allowing the winner's neighbours to also update, with decreasing update magnitude based on distance from the winner.
 
-This is the basis of **Kohonen's Self-Organising Map (SOM)**, covered in Note 17, where neurons are arranged on a 2D grid and the neighbourhood function preserves topological structure.
+This is the basis of **Kohonen's Self-Organising Map (SOM)**, covered in **Note 17**, where neurons are arranged on a 2D grid and the neighbourhood function preserves topological structure.
 
 ### Connection to Modern Networks
 
@@ -268,7 +268,7 @@ The rule is Hebbian in structure — it is a difference of two Hebbian terms. Bu
 
 Computing ⟨vᵢ hⱼ⟩_model requires sampling from the model's distribution — which requires running the network until it reaches thermal equilibrium (a process called **Gibbs sampling**). For a fully connected Boltzmann machine, this is computationally intractable for any non-trivial network size.
 
-This is why the **Restricted Boltzmann Machine (RBM)** was introduced — by removing connections within the visible layer and within the hidden layer, the model expectation can be approximated efficiently using **contrastive divergence** (a short Gibbs sampling chain rather than running to equilibrium). RBMs and their training are covered in full in Note 16.
+This is why the **Restricted Boltzmann Machine (RBM)** was introduced — by removing connections within the visible layer and within the hidden layer, the model expectation can be approximated efficiently using **contrastive divergence** (a short Gibbs sampling chain rather than running to equilibrium). RBMs and their training are covered in full in **Note 16**.
 
 ### The Conceptual Contribution
 

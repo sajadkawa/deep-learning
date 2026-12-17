@@ -158,7 +158,7 @@ But existence is not the same as findability. The UAT says nothing about:
 
 Those are four separate problems, and they are precisely what the rest of this course addresses. The F(x ; θ) framing makes this gap explicit: the architecture determines what is representable, but training determines what is actually found. A network can be theoretically capable of solving a task and practically unable to learn it — and the reason is always in the gap between existence and findability.
 
-> The UAT guarantees that the right θ exists. Everything from Note 05 onwards is about finding it.
+> The UAT guarantees that the right θ exists. Everything from **Note 05** onwards is about finding it.
 
 ---
 
