@@ -1,4 +1,6 @@
-# Note 29 — Autoencoders
+# 29 — Autoencoders
+
+---
 
 ## Part 1: The Problem — Learning Without Labels
 
@@ -185,6 +187,10 @@ This is a form of self-supervised learning: the supervision signal (clean input)
 ### Connection to Score Matching
 
 Denoising autoencoders have a theoretical connection to score matching: a denoising autoencoder trained with Gaussian noise implicitly estimates the gradient of the data log-density $\nabla_x \log p(x)$. This connection motivates diffusion models, where iterative denoising steps are used to generate new samples.
+
+The diagram below compares all three strategies for preventing the trivial identity solution: shrinking the bottleneck, penalising latent sparsity, and corrupting the input.
+
+![Autoencoder variants — undercomplete, sparse, and denoising autoencoders](images/ae_variants.png)
 
 ---
 
