@@ -1,4 +1,6 @@
-# Note 31 — Generative Adversarial Networks
+# 31 — Generative Adversarial Networks
+
+---
 
 ## Part 1: The Generative Modelling Problem
 
@@ -123,6 +125,10 @@ The theoretical optimum is a Nash equilibrium where neither player can improve b
 $$p_{G_\theta} = p_{\text{data}}, \qquad D_\phi(x) = \frac{1}{2} \text{ for all } x$$
 
 At equilibrium, the generator perfectly replicates the data distribution and the discriminator cannot distinguish real from fake — it outputs $\frac{1}{2}$ everywhere.
+
+The diagram below illustrates the alternating two-step training loop on the left and shows why the non-saturating generator loss provides strong early gradients when $D(G(z)) \approx 0$ on the right.
+
+![GAN training dynamics — alternating update loop and saturating vs non-saturating generator loss](images/gan_training_dynamics.png)
 
 ---
 
