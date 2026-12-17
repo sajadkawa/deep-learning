@@ -1,4 +1,6 @@
-# Note 33 — Applications in NLP
+# 33 — Applications in NLP
+
+---
 
 ## Part 1: Text as Sequences — Tokenisation and Vocabulary
 
@@ -167,6 +169,10 @@ GPT is fine-tuned on downstream tasks or used directly for generation by samplin
 | Pre-training task | Masked LM + NSP | Next token prediction |
 | Strength | Understanding tasks (classification, QA) | Generation tasks (text completion, dialogue) |
 | Fine-tuning | Task-specific head added | Prompt-based or fine-tuned |
+
+The diagram below contrasts the full bidirectional attention mask used in BERT with the causal lower-triangular mask used in GPT (**Note 27**).
+
+![BERT vs GPT — bidirectional encoder mask vs causal decoder mask](images/bert_vs_gpt.png)
 
 ---
 
