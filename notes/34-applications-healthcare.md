@@ -1,4 +1,6 @@
-# Note 34 — Applications in Healthcare
+# 34 — Applications in Healthcare
+
+---
 
 ## Part 1: Medical Image Analysis
 
@@ -152,6 +154,10 @@ $$= \begin{bmatrix} 0.40 & 0.10 \\ 0.15 & 0.30 \end{bmatrix} + \begin{bmatrix} 0
 **Step 3 — ReLU:** all values are positive, so $L^c = \begin{bmatrix} 0.57 & 0.43 \\ 0.31 & 0.61 \end{bmatrix}$.
 
 The top-left $(0.57)$ and bottom-right $(0.61)$ positions have the highest saliency — those spatial regions most influenced the pneumonia prediction.
+
+The diagram below visualises each stage of this Grad-CAM calculation from the three feature maps $A^1, A^2, A^3$ to the final heatmap $L^c$.
+
+![Grad-CAM pipeline — weighting feature maps by global-average gradients to produce heatmap L^c](images/gradcam_pipeline.png)
 
 ---
 
