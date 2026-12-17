@@ -26,3 +26,4 @@ See [syllabus.md](syllabus.md) for the full course outline.
 - Notes are numbered and meant to be read in order
 - Each note includes formulas, diagrams, and worked examples
 - Exercises follow the corresponding note topic
+- Notes, exercises, and notebooks are living teaching materials and are updated as topics are taught and discussed in class
