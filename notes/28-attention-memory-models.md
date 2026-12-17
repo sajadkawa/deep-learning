@@ -4,137 +4,170 @@
 
 ## Part 1: Soft vs Hard Attention
 
-**Note 27** introduced attention as a weighted sum of values: $\text{out} = \sum_i \alpha_i v_i$ where $\alpha_i \in (0, 1)$ and $\sum_i \alpha_i = 1$. This is **soft attention** — every position contributes to the output, weighted by its relevance. The weights are continuous and differentiable, so gradients flow through them during backpropagation. The entire system can be trained end-to-end with standard gradient descent.
+**Note 27** developed scaled dot-product attention as a weighted sum over all value vectors:
 
-**Hard attention** selects exactly one position: $\text{out} = v_j$ where $j = \arg\max_i \alpha_i$. The output is the value at the single most relevant position — no blending. This is more interpretable (the model is explicitly pointing at one thing) but the $\arg\max$ operation is not differentiable. A small change in the scores may not change which position is selected, so the gradient is zero almost everywhere. Training hard attention requires reinforcement learning or other gradient estimators — significantly more complex than standard backpropagation.
+$$\text{out} = \sum_{i} \alpha_i v_i, \qquad \alpha_i \in (0, 1), \quad \sum_i \alpha_i = 1$$
 
-```
-Soft attention:   out = Σᵢ αᵢ vᵢ        differentiable — trains with backprop
-Hard attention:   out = v_{argmax α}      not differentiable — requires RL
-```
+This is **soft attention**: every position contributes smoothly in proportion to its softmax weight $\alpha_i$. Because softmax and weighted summation are smooth, differentiable operations, gradients flow straight through $\alpha_i$ to the query and key projections during standard backpropagation.
 
-In practice, soft attention dominates. The Transformer, all modern attention-based models, and the memory-augmented networks described in this note all use soft attention. Hard attention is used in specific settings where discrete selection is required and the training complexity is acceptable.
+**Hard attention** instead makes a discrete choice and selects **only one** position:
 
-> Soft attention is differentiable because it is a weighted average — a smooth function of the scores. Hard attention is not differentiable because selection is a discrete operation. The choice between them is a tradeoff between interpretability and trainability.
+$$\text{out} = v_{j^*}, \qquad j^* = \arg\max_i \alpha_i \quad \text{(or } j^* \sim \text{Categorical}(\alpha)\text{)}$$
+
+Hard attention is sharp and interpretable — the model attends strictly to one location and ignores all others — and can save compute when only one patch is read. However, $\arg\max$ (or discrete sampling) is **not differentiable**: infinitesimally changing the attention scores either keeps $j^*$ unchanged (zero gradient) or jumps discontinuously to another index. Training hard attention therefore requires reinforcement learning (e.g. REINFORCE) or Gumbel-softmax relaxations rather than plain backpropagation.
+
+| Property | Soft Attention | Hard Attention |
+|---|---|---|
+| Output rule | Smooth blend $\sum_i \alpha_i v_i$ | Single item $v_{\arg\max \alpha}$ |
+| Differentiable? | Yes — trained end-to-end with backprop | No — requires RL / gradient estimators |
+| Focus | Distributed across relevant positions | Crisp selection of one position |
+| Typical usage | Transformers, NMT, memory networks | Hard patch/glimpse selection |
+
+### Worked Example — Soft vs Hard Output
+
+Suppose $3$ memory/value vectors $v_1 = [1.0, 0.0]$, $v_2 = [0.5, 0.5]$, $v_3 = [0.0, 1.0]$ receive attention weights $\alpha = [0.406,\ 0.328,\ 0.266]$:
+
+- **Soft attention:**
+  $$\text{out}_{\text{soft}} = 0.406[1.0, 0.0] + 0.328[0.5, 0.5] + 0.266[0.0, 1.0] = [0.570,\ 0.430]$$
+- **Hard attention ($\arg\max \alpha = 1$):**
+  $$\text{out}_{\text{hard}} = v_1 = [1.000,\ 0.000]$$
+
+Soft attention blends all three vectors smoothly; hard attention returns $v_1$ cleanly but discards $v_2$ and $v_3$ and blocks ordinary gradients.
+
+> Soft attention trades crisp single-item selection for end-to-end differentiability. Nearly all modern attention architectures — including Transformers and neural memory networks — rely on soft attention for stable gradient-based training.
 
 ---
 
-## Part 2: Self-Attention
+## Part 2: Attention Variants — Scoring Functions and Source Roles
 
-**Note 27** introduced two types of attention in the Transformer: self-attention (encoder) and cross-attention (decoder). The distinction is worth examining more carefully because self-attention is the more general and powerful of the two.
+In **Note 27**, we studied **scaled dot-product self-attention** and **cross-attention** inside the Transformer. Stepping back, attention is a general computational primitive that varies along two axes: **how compatibility scores are computed** and **where queries, keys, and values come from**.
 
-In **cross-attention**, queries come from one sequence (the decoder state) and keys/values come from a different sequence (the encoder output). The decoder is asking: which parts of the input are relevant to what I am generating now?
+### Scoring Functions: Additive vs Multiplicative
 
-In **self-attention**, queries, keys, and values all come from the **same** sequence. Every position asks: which other positions in my own sequence are relevant to me?
+Before the Transformer, seq2seq attention introduced two main ways to score a query $q$ against a key $k_i$:
 
-$$\text{SelfAttention}(X) = \text{softmax}\!\left(\frac{(XW^Q)(XW^K)^T}{\sqrt{d_k}}\right)(XW^V)$$
+1. **Additive (Bahdanau) attention:** concatenates or adds projected query and key vectors through a small single-hidden-layer MLP with $\tanh$:
+   $$e_i = v_a^T \tanh(W_q q + W_k k_i)$$
+   Useful when $q$ and $k_i$ have different dimensions, though slower because each $(q, k_i)$ pair runs through an MLP.
+2. **Multiplicative / Scaled Dot-Product (Luong / Vaswani) attention:** computes an inner product directly (with optional weight matrix $W$ or $\sqrt{d_k}$ scaling):
+   $$e_i = \frac{q^T k_i}{\sqrt{d_k}}$$
+   Replaces the MLP with fast batched matrix multiplication $QK^T$, which is why Transformers use it exclusively.
 
-where $X \in \mathbb{R}^{T \times d_{\text{model}}}$ is the sequence and $W^Q, W^K, W^V$ are learned projections.
+### Self-Attention vs Cross-Attention
 
-Self-attention computes a new representation of each position that incorporates information from all other positions. After one self-attention layer, each position's representation is a weighted blend of all positions — the model has seen the entire context. After $N$ stacked layers, each position has been contextualised $N$ times, with each layer able to build on the relationships discovered by the previous one.
+Under the same $\text{Attention}(Q, K, V)$ interface (**Note 27**):
 
-This is what makes the Transformer so powerful for language: the word "bank" in "river bank" and "bank account" should have different representations — self-attention allows the model to build context-dependent representations by attending to surrounding words.
+- **Self-attention ($Q, K, V$ from the same sequence $X$):** maps a sequence of context-independent embeddings into context-dependent representations in one parallel step (e.g. distinguishing *"bank"* in *"river bank"* vs. *"bank account"*).
+- **Cross-attention ($Q$ from target/controller, $K, V$ from source/memory):** queries an external sequence or memory bank to retrieve relevant context.
 
-> Self-attention transforms a sequence of context-independent token representations into context-dependent ones. After self-attention, each position's representation encodes not just what that token is, but how it relates to every other token in the sequence.
+> Whether additive or dot-product, self or cross, every soft attention layer performs the same two-step pattern: score query–key compatibility, normalise with softmax, and return a weighted sum of values.
 
 ---
 
 ## Part 3: Memory-Augmented Networks
 
-A neural network's "memory" is its weights — fixed after training — and its hidden state — fixed in size. Both are limited. The weights encode everything learned during training but cannot be updated at inference time. The hidden state can carry information across time steps but is a fixed-size vector that must compress everything into $d$ numbers.
+Standard neural networks store knowledge in two places: **weights** (slow to change, frozen after training) and **hidden states** (fast to update, but tiny fixed-size vectors of dimension $d$). Neither lets a model store hundreds of distinct facts cleanly at runtime without overwriting older ones.
 
-**Memory-augmented networks** give the network access to an **external memory** — a matrix $M \in \mathbb{R}^{N \times d}$ of $N$ memory slots, each a $d$-dimensional vector. The network can read from and write to this memory at each time step using attention. Unlike the hidden state, the memory can store many independent pieces of information in separate slots, and the network can selectively access any slot without disturbing the others.
+**Memory-augmented neural networks** separate computation from storage by giving a neural **controller** (an LSTM or MLP) read/write access to an **external memory matrix**:
+
+$$M \in \mathbb{R}^{N \times d}$$
+
+containing $N$ addressable memory slots, each a $d$-dimensional vector. Instead of cramming an entire history into one hidden vector, the controller can store distinct items in separate slots and retrieve or update them selectively via soft attention.
 
 ### The Read Operation
 
-Reading from memory is a soft attention lookup. The controller (an RNN or feedforward network) produces a query vector $q_t$ and computes attention weights over the memory slots:
+Reading from $M$ is identical to scaled dot-product attention (**Note 27**), with memory slots $M_i$ serving as both keys and values. Given controller query $q_t \in \mathbb{R}^d$:
 
-$$\alpha_i = \frac{\exp(q_t \cdot M_i / \sqrt{d})}{\sum_j \exp(q_t \cdot M_j / \sqrt{d})}$$
+$$\alpha_i = \frac{\exp(q_t \cdot M_i / \sqrt{d})}{\sum_{j=1}^N \exp(q_t \cdot M_j / \sqrt{d})}, \qquad r_t = \sum_{i=1}^{N} \alpha_i M_i$$
 
-The read vector is the weighted sum of memory slots:
+### The Write Operation (Erase and Add)
 
-$$r_t = \sum_i \alpha_i M_i$$
+Writing updates every memory slot smoothly in proportion to its attention weight $\alpha_i$, using a **forget/erase vector** $e_t \in [0, 1]^d$ (produced via sigmoid) and an **add vector** $a_t \in \mathbb{R}^d$:
 
-This is identical to the attention mechanism from Note 27 — the memory slots are the keys and values, and the controller's query determines which slots to read.
+$$M_i \leftarrow M_i \odot (1 - \alpha_i e_t) + \alpha_i a_t$$
 
-### The Write Operation
+Slots with $\alpha_i \approx 1$ have selected components erased and replaced by $a_t$; slots with $\alpha_i \approx 0$ remain virtually untouched.
 
-Writing to memory updates the memory matrix. A simple write operation erases some content and adds new content:
-
-$$M_i \leftarrow M_i (1 - \alpha_i e_t) + \alpha_i a_t$$
-
-where $e_t \in [0,1]^d$ is an erase vector (what to remove) and $a_t \in \mathbb{R}^d$ is an add vector (what to write). Slots with high attention weight $\alpha_i$ are updated most strongly; slots with low weight are left nearly unchanged.
-
-The diagram below shows the controller, external memory matrix, and the read/write heads connected by attention.
+The diagram below illustrates the controller interacting with the external memory matrix through soft-attention read and write heads.
 
 ![Memory-augmented network — controller, external memory, read and write heads](images/memory_augmented_network.png)
 
-> The external memory decouples storage capacity from model size. A network with a $d=256$ hidden state can only store 256 numbers. A network with a $100 \times 256$ external memory can store 100 independent 256-dimensional vectors — and can read any of them in one step using attention.
+### Worked Example — Read and Write Trace
+
+Consider a $3$-slot memory ($N = 3, d = 2$) and controller query $q_t = [0.8,\ 0.2]$:
+
+$$M = \begin{bmatrix} 1.0 & 0.0 \\ 0.5 & 0.5 \\ 0.0 & 1.0 \end{bmatrix}$$
+
+**1. Read scores and weights ($\sqrt{d} = \sqrt{2} \approx 1.4142$):**
+
+$$s_1 = \frac{0.8(1.0) + 0.2(0.0)}{\sqrt{2}} = \frac{0.800}{1.4142} = 0.566$$
+
+$$s_2 = \frac{0.8(0.5) + 0.2(0.5)}{\sqrt{2}} = \frac{0.500}{1.4142} = 0.354$$
+
+$$s_3 = \frac{0.8(0.0) + 0.2(1.0)}{\sqrt{2}} = \frac{0.200}{1.4142} = 0.141$$
+
+Applying softmax gives $\alpha = [0.406,\ 0.328,\ 0.266]$ and read vector:
+
+$$r_t = 0.406[1.0, 0.0] + 0.328[0.5, 0.5] + 0.266[0.0, 1.0] = [0.570,\ 0.430]$$
+
+**2. Write update** with erase vector $e_t = [1.0,\ 1.0]$ and add vector $a_t = [0.0,\ 1.0]$:
+
+- **Slot $M_1$ ($\alpha_1 = 0.406$):**
+  $$M_1^{\text{new}} = [1.0, 0.0] \odot (1 - 0.406[1, 1]) + 0.406[0, 1] = [0.594,\ 0.000] + [0.000,\ 0.406] = [0.594,\ 0.406]$$
+- **Slot $M_2$ ($\alpha_2 = 0.328$):**
+  $$M_2^{\text{new}} = [0.5, 0.5] \odot [0.672,\ 0.672] + [0.000,\ 0.328] = [0.336,\ 0.664]$$
+- **Slot $M_3$ ($\alpha_3 = 0.266$):**
+  $$M_3^{\text{new}} = [0.0, 1.0] \odot [0.734,\ 0.734] + [0.000,\ 0.266] = [0.000,\ 1.000]$$
+
+Notice how $M_1$ (the highest-attention slot) absorbs the largest update while $M_3$ stays unchanged along its active coordinate.
+
+> External memory decouples storage capacity from hidden-state dimension. Rather than forcing all history into $d$ numbers, the model scales memory linearly with $N$ slots while keeping every read and write differentiable.
 
 ---
 
 ## Part 4: The Neural Turing Machine
 
-The **Neural Turing Machine** (NTM, Graves et al., 2014) is the canonical memory-augmented network. It consists of a **controller** (an LSTM or feedforward network) connected to an external memory matrix via differentiable read and write heads.
+The **Neural Turing Machine** (NTM, Graves et al., 2014) is the foundational memory-augmented architecture. It pairs an LSTM or feedforward controller with an external memory matrix and learns algorithmic tasks (copying, sorting, associative recall) strictly from input–output examples.
 
-The key contribution of the NTM is its **addressing mechanism** — how the read/write heads decide which memory slots to access. Two addressing modes are combined:
+What makes the NTM distinct is its **hybrid addressing pipeline**, combining two complementary ways to locate memory slots:
 
-**Content-based addressing** — attend to slots whose content is similar to a query key $k_t$:
+1. **Content-based addressing:** finds slots whose stored vectors match a controller key $k_t$ via cosine similarity and a sharpening strength $\beta_t > 0$:
+   $$w_t^c(i) = \frac{\exp\!\big(\beta_t \cdot \cos(k_t, M_i)\big)}{\sum_j \exp\!\big(\beta_t \cdot \cos(k_t, M_j)\big)}, \qquad \cos(k_t, M_i) = \frac{k_t \cdot M_i}{\|k_t\|\,\|M_i\|}$$
+2. **Location-based addressing:** allows sequential stepping regardless of content. An interpolation gate $g_t \in (0, 1)$ blends content weights with the previous step's weights $w_{t-1}$, a shift weighting $s_t$ rotates attention left/stay/right across adjacent slots, and $\gamma_t \ge 1$ sharpens the shifted distribution:
+   $$w_t^g = g_t w_t^c + (1 - g_t) w_{t-1}, \qquad \tilde{w}_t(i) = \sum_j w_t^g(j)\, s_t(i - j), \qquad w_t(i) = \frac{\tilde{w}_t(i)^{\gamma_t}}{\sum_j \tilde{w}_t(j)^{\gamma_t}}$$
 
-$$\alpha_i^{\text{content}} \propto \exp\!\left(\beta_t \cdot \frac{k_t \cdot M_i}{\|k_t\| \|M_i\|}\right)$$
+Combining content lookup (random access) with location shifting (sequential traversal like a Turing tape head) enables the NTM to iterate cleanly through variable-length blocks stored in memory. Because every gate and shift is continuous, the entire NTM trains end-to-end with backpropagation through time (**Note 24**).
 
-where $\beta_t > 0$ is a sharpening parameter — higher $\beta_t$ concentrates attention on the best-matching slot.
+The diagram below traces how the controller emits addressing parameters through content lookup, interpolation, shifting, and memory read/write.
 
-**Location-based addressing** — shift attention relative to the previous position. This allows the NTM to iterate through memory sequentially, like a tape head moving one slot at a time.
-
-The final attention weights combine both modes, allowing the NTM to either retrieve by content (find the slot that matches this key) or by location (move to the next slot). This combination gives the NTM the ability to implement algorithms — sorting, copying, associative recall — that require both random access and sequential traversal of memory.
-
-The NTM is fully differentiable: every operation — reading, writing, addressing — is a smooth function of the controller's outputs. The entire system is trained end-to-end with backpropagation through time.
-
-```
-NTM components:
-  Controller:          LSTM or feedforward — produces queries, keys, erase/add vectors
-  Memory matrix M:     N × d — external storage, updated at each step
-  Read head:           content-based attention → read vector rₜ
-  Write head:          content-based attention → erase and add → updated M
-  Addressing:          content-based + location-based, combined and sharpened
-```
+![Neural Turing Machine addressing pipeline — content lookup, interpolation, shift, and memory read/write](images/ntm_addressing.png)
 
 ---
 
 ## Part 5: Attention as Associative Memory
 
-**Note 15** introduced the Hopfield network as an associative memory — a system that stores patterns as energy minima and retrieves them from partial or noisy inputs. **Note 18** generalised this to hetero-associative memory — one pattern retrieves a different stored pattern. The connection to attention is direct and illuminating.
+**Note 15** introduced the Hopfield network as an auto-associative memory storing patterns as energy minima, and **Note 18** extended it to hetero-associative retrieval. Attention shares the exact same mathematical structure:
 
-In a Hopfield network, retrieval works by finding the stored pattern most similar to the query and returning it. In attention:
+- **Keys $K$** correspond to stored memory patterns
+- **Query $q$** corresponds to the noisy or partial retrieval cue
+- **Values $V$** correspond to the associated output patterns
+- **Softmax weights $\alpha = \text{softmax}(q K^T / \sqrt{d_k})$** measure content similarity
+- **Output $\alpha V$** returns a smooth, differentiable retrieval
 
-- The **keys** $K$ are the stored patterns
-- The **query** $q$ is the retrieval cue
-- The **values** $V$ are the content to be retrieved
-- The **attention weights** $\alpha = \text{softmax}(qK^T / \sqrt{d_k})$ measure similarity between the query and each stored pattern
-- The **output** $\alpha V$ is the retrieved content
+Classical Hopfield networks (**Note 15**) use binary updates and saturate near $0.14N$ patterns. Ramsauer et al. (2020) proved that **modern continuous Hopfield networks** with an exponential energy function have a single-step update rule that is **mathematically equivalent to scaled dot-product attention**:
 
-Soft attention is a **differentiable, soft content-addressable lookup**. Instead of retrieving exactly one pattern (as in a Hopfield network), it retrieves a weighted blend of all patterns, with weights proportional to similarity. This softness is what makes it differentiable and trainable.
+$$\text{Hopfield update} = \text{softmax}\!\left(\beta\, q K^T\right) K, \qquad \text{Attention} = \text{softmax}\!\left(\frac{q K^T}{\sqrt{d_k}}\right) V$$
 
-The modern Hopfield network (Ramsauer et al., 2020) made this connection explicit: it showed that the update rule of a continuous Hopfield network with exponential interactions is equivalent to one step of attention. The stored patterns are the keys, the query is the initial state, and the retrieved pattern is the attention output. The storage capacity of this modern Hopfield network scales exponentially with the dimension $d$ — far beyond the $0.14N$ limit of the classical Hopfield network from Note 15.
+Replacing $\beta$ with $1/\sqrt{d_k}$ and allowing separate values $V \ne K$ turns Hopfield energy minimisation into an attention layer — explaining both why attention acts as high-capacity associative memory (storing exponentially many patterns in $d$) and why stacking Transformer layers iteratively refines memory lookups.
 
-$$\text{Hopfield retrieval} \approx \text{softmax}(q K^T) K \qquad \text{(one update step)}$$
-
-$$\text{Attention output} = \text{softmax}(q K^T / \sqrt{d_k}) V$$
-
-The two are structurally identical — attention is a Hopfield retrieval step with a scaling factor and separate value vectors.
-
-> Attention is associative memory made differentiable. The keys are stored patterns, the query is a retrieval cue, and the output is a soft blend of retrieved values weighted by similarity. The Transformer's power comes from stacking many such retrieval steps, each building on the context established by the previous one.
+> Attention is differentiable associative memory. Keys are stored addresses, queries are retrieval cues, and each attention layer performs one smooth, parallel content-addressable lookup.
 
 ---
 
 ## Summary
 
-Key takeaways:
-
-- Soft attention computes a differentiable weighted sum $\text{out} = \sum_i \alpha_i v_i$ — trainable end-to-end with backpropagation; hard attention selects one position via $\arg\max$ — not differentiable, requires reinforcement learning
-- Self-attention applies attention within a single sequence — each position attends to all other positions, producing context-dependent representations that encode relationships between tokens
-- Memory-augmented networks add an external memory matrix $M \in \mathbb{R}^{N \times d}$ to a neural network; the controller reads from and writes to memory using soft attention, decoupling storage capacity from hidden state size
-- The Neural Turing Machine combines content-based addressing (retrieve by similarity) and location-based addressing (move sequentially), making it capable of learning algorithms that require both random access and sequential traversal
-- Attention is a differentiable soft content-addressable lookup — keys are stored patterns, queries are retrieval cues, values are retrieved content; the attention weights are similarity scores converted to a probability distribution via softmax
-- The modern Hopfield network (Ramsauer et al., 2020) showed that one step of attention is equivalent to one Hopfield retrieval update — the two frameworks are mathematically equivalent, with attention being the differentiable, trainable version
+- Soft attention computes a smooth weighted blend $\sum_i \alpha_i v_i$ trainable with backpropagation; hard attention selects a single index via $\arg\max$ and requires reinforcement learning or discrete estimators
+- Attention mechanisms vary by scoring function (additive MLP vs fast dot-product) and by whether $Q, K, V$ come from the same sequence (self-attention) or an external source (cross-attention)
+- Memory-augmented networks give a neural controller an external matrix $M \in \mathbb{R}^{N \times d}$, decoupling storage capacity from hidden-state size via differentiable read and erase-add write operations
+- The Neural Turing Machine combines content-based addressing (cosine similarity) with location-based addressing (interpolation, circular shift, sharpening) to support both random access and sequential memory traversal
+- Scaled dot-product attention is mathematically equivalent to one update step of a modern continuous Hopfield network, acting as a high-capacity, differentiable associative memory (**Note 15**, **Note 18**)
