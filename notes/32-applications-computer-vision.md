@@ -1,4 +1,6 @@
-# Note 32 — Applications in Computer Vision
+# 32 — Applications in Computer Vision
+
+---
 
 ## Part 1: From Classification to Dense Prediction
 
@@ -162,6 +164,10 @@ $$\text{Union} = 1440 + 1400 - 1155 = 1685$$
 $$\text{IoU} = \frac{1155}{1685} \approx 0.686$$
 
 Since $0.686 \geq 0.5$, this detection counts as a true positive at the standard threshold.
+
+The diagram below compares two-stage and one-stage detection pipelines on the left and visualises the intersection and union regions for this IoU worked example on the right.
+
+![Object detection pipelines and IoU worked example geometry](images/detection_iou.png)
 
 ### Mean Average Precision (mAP)
 
