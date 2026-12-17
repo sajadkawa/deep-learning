@@ -1,4 +1,6 @@
-# Note 30 — Variational Autoencoders
+# 30 — Variational Autoencoders
+
+---
 
 ## Part 1: The Limitation of Standard Autoencoders
 
@@ -85,6 +87,10 @@ $$\frac{\partial z}{\partial \mu} = 1, \qquad \frac{\partial z}{\partial \sigma}
 > The reparameterisation trick separates the stochastic part ($\varepsilon$) from the learnable part ($\mu$, $\sigma$), making the sampling step differentiable with respect to the encoder parameters.
 
 Without this trick, the expectation over $z$ would need to be estimated by Monte Carlo sampling, and gradients could not be backpropagated through the sample. With it, the entire VAE is end-to-end differentiable.
+
+The diagram below contrasts naive stochastic sampling (which blocks backpropagation) with the reparameterisation trick (which keeps a clean gradient path through $\mu$ and $\sigma$).
+
+![Reparameterisation trick — stochastic sampling blocks gradients vs deterministic path through mu and sigma](images/vae_reparameterisation.png)
 
 ### Worked Example (continued)
 
